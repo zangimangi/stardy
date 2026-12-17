@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>スタディクエスト | 勉強管理アプリ</title>
+  <meta name="description" content="ポモドーロタイマーと学習記録、デイリーで勉強を続けるためのアプリ">
+  <meta name="theme-color" content="#2b2f6e">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="スタディクエスト">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <main class="wrap">
+    <header class="topbar">
+      <div>
+        <h1>スタディクエスト</h1>
+        <p class="subtitle">集中して、記録して、レベルアップ</p>
+      </div>
+      <div class="player-card" aria-label="プレイヤー情報">
+        <div class="player-top">
+          <span id="levelLabel" class="level-badge">Lv.1</span>
+          <span id="streakLabel" class="streak">0日連続</span>
+        </div>
+        <div class="xp-bar" role="progressbar" aria-label="経験値" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="xpBarWrap">
+          <div id="xpBar" class="xp-fill"></div>
+        </div>
+        <div id="xpLabel" class="xp-label">0 XP</div>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="メニュー">
+      <button type="button" data-tab="timer" class="active">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2.5h6M12 2.5V5"/></svg>
+        タイマー
+      </button>
+      <button type="button" data-tab="stats">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        統計
+      </button>
+      <button type="button" data-tab="settings">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
+        設定
+      </button>
+    </nav>
+
+    <!-- タイマー -->
+    <section id="panel-timer" class="panel timer-panel" data-panel="timer">
+      <button type="button" id="dailyOpenBtn" class="daily-edge-tab" aria-haspopup="dialog">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/></svg>
+        <span>デイリー</span>
+        <span id="dailyBadge" class="daily-badge">0/3</span>
+      </button>
+      <h2>ポモドーロタイマー</h2>
+
+      <div class="field-label">勉強タグ</div>
+      <div id="tagChips" class="tag-chips" role="radiogroup" aria-label="勉強タグ"></div>
+
+      <div class="timer-settings">
+        <label>集中
+          <input id="focusMin" type="number" min="1" max="300" step="1" value="25"> 分
+        </label>
+        <label>休憩
+          <input id="breakMin" type="number" min="1" max="120" step="1" value="5"> 分
+        </label>
+      </div>
+
+      <div class="timer-ring-wrap">
+        <svg class="timer-ring" viewBox="0 0 200 200" aria-hidden="true">
+          <circle class="ring-bg" cx="100" cy="100" r="88"/>
+          <circle id="ringFg" class="ring-fg" cx="100" cy="100" r="88"/>
+        </svg>
+        <div class="timer-center">
+          <div id="phaseLabel" class="phase-label">集中</div>
+          <div id="timeLabel" class="time-label">25:00</div>
+          <div id="sessionLabel" class="session-label">このセッションの集中 0分</div>
+        </div>
+      </div>
+
+      <div class="timer-actions">
+        <button type="button" id="startPauseBtn" class="btn primary">スタート</button>
+        <button type="button" id="finishBtn" class="btn accent" disabled>終了して記録</button>
+        <button type="button" id="resetBtn" class="btn ghost">リセット</button>
+      </div>
+      <p class="note">集中と休憩は自動で切り替わります。記録されるのは「終了して記録」を押したときだけです（途中で終了しても、その時点までの集中時間が記録されます）。</p>
+
+      <div class="today-box">
+        <h3>今日の記録</h3>
+        <div id="todaySummary" class="today-summary">まだ記録がありません</div>
+        <ul id="todayRecords" class="record-list"></ul>
+      </div>
+    </section>
+
+    <!-- 統計 -->
+    <section id="panel-stats" class="panel hidden" data-panel="stats">
+      <div class="month-nav">
+        <button type="button" id="prevMonthBtn" class="btn small ghost" aria-label="前月">← 前月</button>
+        <h2 id="monthTitle">統計</h2>
+        <button type="button" id="nextMonthBtn" class="btn small ghost" aria-label="翌月">翌月 →</button>
+      </div>
+      <div id="monthSummary" class="month-summary"></div>
+
+      <h3>日ごとの勉強時間（月間グラフ）</h3>
+      <div id="monthGraph" class="month-graph" aria-label="月間グラフ"></div>
+      <div id="tagLegend" class="tag-legend"></div>
+
+      <h3>カレンダー</h3>
+      <div class="calendar-head" aria-hidden="true">
+        <span class="sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span>
+      </div>
+      <div id="calendar" class="calendar"></div>
+
+      <div class="day-detail">
+        <h3 id="dayDetailTitle">日の記録</h3>
+        <ul id="dayRecords" class="record-list"></ul>
+        <p id="dayEmpty" class="note">この日の記録はありません。</p>
+      </div>
+
+      <h3>バッジコレクション <span id="badgeCount" class="badge-count"></span></h3>
+      <div id="badgeGrid" class="badge-grid"></div>
+    </section>
+
+    <!-- 設定 -->
+    <section id="panel-settings" class="panel hidden" data-panel="settings">
+      <h2>設定</h2>
+
+      <h3>タグ管理</h3>
+      <ul id="tagManageList" class="tag-manage-list"></ul>
+      <form id="tagForm" class="tag-form">
+        <input id="newTagName" type="text" maxlength="30" placeholder="新しいタグ名" required>
+        <input id="newTagColor" type="color" value="#4f7cff" aria-label="タグの色">
+        <button type="submit" class="btn primary">タグ追加</button>
+      </form>
+      <p class="note">タグを削除しても過去の記録は残ります（「削除済みタグ」と表示されます）。</p>
+
+      <h3>表示・サウンド</h3>
+      <label class="switch-row">
+        <span>ダークテーマ</span>
+        <input id="themeToggle" type="checkbox">
+      </label>
+      <label class="switch-row">
+        <span>切り替え時の終了音</span>
+        <input id="soundToggle" type="checkbox" checked>
+      </label>
+
+      <h3>アクセントカラー（レベル特典）</h3>
+      <div id="accentList" class="accent-list"></div>
+      <p class="note">レベルアップで新しいカラーが解放されます。未解放のものは必要なレベルが表示されます。</p>
+
+      <h3>データ</h3>
+      <p class="note">記録はこの端末のブラウザ内（localStorage）に保存されます。端末やブラウザを変えると引き継がれないため、ときどきJSONで書き出してバックアップしてください。</p>
+      <div class="data-actions">
+        <button type="button" id="exportBtn" class="btn">JSONを書き出す</button>
+        <label class="btn file-btn">JSONを読み込む
+          <input id="importFile" type="file" accept="application/json,.json" hidden>
+        </label>
+        <button type="button" id="wipeBtn" class="btn danger">全データを削除</button>
+      </div>
+    </section>
+
+
+    <!-- デイリーポップアップ -->
+    <div id="dailyModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="dailyTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="dailyTitle">今日のデイリー</h2>
+          <button type="button" id="dailyCloseBtn" class="modal-close" aria-label="閉じる">✕</button>
+        </div>
+        <div class="quest-card">
+          <div class="quest-row">
+            <span id="questLevel" class="level-badge big">Lv.1</span>
+            <div class="quest-xp">
+              <div class="xp-bar"><div id="questXpBar" class="xp-fill"></div></div>
+              <div id="questXpLabel" class="xp-label">0 XP</div>
+            </div>
+          </div>
+          <div class="quest-stats">
+            <div><span class="quest-num" id="questStreak">0日</span><span class="quest-cap">連続達成</span></div>
+            <div><span class="quest-num" id="questTodayRate">0%</span><span class="quest-cap">今日の達成率</span></div>
+            <div><span class="quest-num" id="questWeekRate">0%</span><span class="quest-cap">直近7日の達成率</span></div>
+          </div>
+        </div>
+        <div id="dailyPerkLine" class="perk-line"></div>
+        <div id="nextPerkLine" class="note"></div>
+        <div id="badgeLine" class="badge-line"></div>
+        <ul id="taskList" class="task-list"></ul>
+        <div id="bonusBanner" class="bonus-banner hidden">全達成ボーナス +20 XP 獲得済み！</div>
+        <p class="note">候補50個の中から、毎日ランダムで3つ選ばれます（同じ日の中では変わりません）。集中時間や回数で判定できるものは自動判定、それ以外は手動チェックです。3つ全て達成すると全達成ボーナス +20 XP が入ります。</p>
+      </div>
+    </div>
+
+
+    <!-- レベルアップお祝い -->
+    <div id="celebrationModal" class="modal-overlay celebration-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="celebrationTitle">
+      <div class="modal-card celebration-card">
+        <div class="celebration-emoji" aria-hidden="true">🎉</div>
+        <h2 id="celebrationTitle">レベルアップ！</h2>
+        <div id="celebrationBody"></div>
+        <button type="button" id="celebrationCloseBtn" class="btn accent">やった！</button>
+      </div>
+    </div>
+
+    <footer class="footer">スタディクエスト — データは端末内にのみ保存されます</footer>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="app.js?v=1"></script>
+</body>
+</html>
