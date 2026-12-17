@@ -1,6 +1,6 @@
 "use strict";
 
-/* Stardy: ポモドーロ + 学習記録 + デイリー（自動判定候補から日替わり3つ）+ レベル称号
+/* Stardy: ポモドーロ + 学習記録 + デイリー（自動判定候補から日替わり）+ レベル・スキルツリー
    データは localStorage の単一JSON (study-quest-v1) に集約して保存する。 */
 
 const STORAGE_KEY = "study-quest-v1";
@@ -27,7 +27,7 @@ function defaultState() {
       skillTreeVersion: 3, // 3 = 回路型・基礎スキル最大Lv.5／ユニーク最大Lv.1
       skillRefundNotice: false, // 旧ツリーのSP返還を知らせる表示
       skillNotice: "", // スキルツリー移行のお知らせ文
-      maxLevel: 1, // 到達した最高レベル（称号・SP総数の基準）
+      maxLevel: 1, // 到達した最高レベル（SP総数の基準）
       maxDistanceKm: null, // 到達判定済みの最大距離(km)。初回/移行時は現在値で初期化しお祝いは出さない
     },
   };
@@ -182,16 +182,7 @@ function toast(msg) {
   toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
 }
 
-/* ---------- ゲーム要素（経験値・レベル・称号・特典・デイリー） ---------- */
-const TITLES = [
-  { level: 1, name: "駆け出しの学習者" },
-  { level: 3, name: "継続する人" },
-  { level: 5, name: "集中の使い手" },
-  { level: 8, name: "知識の探求者" },
-  { level: 12, name: "習慣の達人" },
-  { level: 16, name: "学びの賢者" },
-  { level: 20, name: "伝説の学習者" },
-];
+/* ---------- ゲーム要素（経験値・レベル・デイリー） ---------- */
 const ALL_CLEAR_BONUS_XP = 20;
 
 /* ---------- スキルツリー（回路型・3枝48ノード） ----------
@@ -653,11 +644,6 @@ function levelInfo(xp) {
   const next = level * XP_PER_LEVEL;
   return { level, base, next, inLevel: safeXp - base, progress: (safeXp - base) / XP_PER_LEVEL };
 }
-function titleForLevel(level) {
-  let title = TITLES[0].name;
-  for (const t of TITLES) if (level >= t.level) title = t.name;
-  return title;
-}
 /* 日付をシードにした決定的ランダム選出（同じ日は再読み込みしても同じ。
    選出数は基本3つ、デイリー増加スキルで最大5つまで増える） */
 function dailyTasksFor(dateStr) {
@@ -811,7 +797,7 @@ function awardXp(baseXp, kind, ctx) {
   return amount;
 }
 
-/* レベル特典: 称号のみ */
+/* レベルアップ特典: スキルポイントのみ */
 let pendingCelebration = null;
 let celebrationTimer = null;
 function queueCelebration(toLevel, items) {
@@ -828,7 +814,6 @@ function showCelebration() {
   document.getElementById("celebrationEmoji").innerHTML = celebrationArtSvg("star");
   document.getElementById("celebrationTitle").textContent = `レベルアップ！ Lv.${toLevel}`;
   document.getElementById("celebrationBody").innerHTML =
-    `<p>称号「${esc(titleForLevel(toLevel))}」</p>` +
     `<p class="celebration-sp">所有スキルポイント：<strong>${availableSp()} SP</strong></p>` +
     (items.length
       ? `<ul>${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`
@@ -845,11 +830,6 @@ function syncPerks(showCelebrationPopup) {
     state.game.maxLevel = level;
     changed = true;
     items.push(`スキルポイント +${level - beforeMax}（残り ${availableSp()} SP）`);
-    for (const t of TITLES) {
-      if (t.level > beforeMax && t.level <= level && t.level > 1) {
-        items.push(`新しい称号「${t.name}」を獲得`);
-      }
-    }
   }
   if (changed) save();
   if (showCelebrationPopup && level > beforeMax) queueCelebration(level, items);
@@ -922,45 +902,24 @@ function renderSkillTree() {
   const info = levelInfo(state.game.xp);
   const fx = skillEffects();
   const days = streakDays();
+  // レベル・経験値バー・残りXP・所有SP
   document.getElementById("skillSummary").innerHTML =
-    `<span class="skill-sp">SP ${availableSp()}</span>` +
-    `<span>Lv.${info.level}「${esc(titleForLevel(info.level))}」</span>`;
-  // 現在のステータス詳細（ヘッダーから移した情報を含む性能一覧）
-  const dist = distanceKm();
-  const cur = currentPlace(dist);
-  const next = nextPlace(dist);
-  const condBonuses = [];
-  if (fx.repeatXpBonus) condBonuses.push(`2回目以降セッションXP +${Math.round(fx.repeatXpBonus * 100)}%`);
-  if (fx.thirdPlusBonus) condBonuses.push(`3回目以降XP +${Math.round(fx.thirdPlusBonus * 100)}%`);
-  if (fx.firstSessionBonus) condBonuses.push(`初回セッションXP +${Math.round(fx.firstSessionBonus * 100)}%`);
-  if (fx.flatXpPerSession) condBonuses.push(`記録ごと +${fmtXp(fx.flatXpPerSession)} XP`);
-  if (fx.cycleXpPer) condBonuses.push(`サイクルXP +${Math.round(fx.cycleXpPer * 1000) / 10}%/回`);
-  if (fx.long25Bonus) condBonuses.push(`25分以上XP +${Math.round(fx.long25Bonus * 100)}%`);
-  if (fx.long50Bonus) condBonuses.push(`50分以上XP +${Math.round(fx.long50Bonus * 100)}%`);
-  if (fx.long90Bonus) condBonuses.push(`90分以上XP +${Math.round(fx.long90Bonus * 100)}%`);
-  if (fx.tagDiversityBonus) condBonuses.push(`タグ多様性XP +${Math.round(fx.tagDiversityBonus * 100)}%`);
-  if (fx.weekendBonus) condBonuses.push(`週末XP +${Math.round(fx.weekendBonus * 100)}%`);
-  if (fx.dawnDuskBonus) condBonuses.push(`朝夜XP +${Math.round(fx.dawnDuskBonus * 100)}%`);
-  if (fx.weeklyStreakBonus) condBonuses.push(`7日連続XP +${Math.round(fx.weeklyStreakBonus * 100)}%`);
-  if (fx.repeatDistanceRate) condBonuses.push(`反復距離 +${Math.round(fx.repeatDistanceRate * 100)}%`);
-  if (fx.streakDistanceRate) condBonuses.push(`継続距離 +${Math.round(fx.streakDistanceRate * 100)}%`);
-  if (fx.arrivalBonusXp) condBonuses.push(`到達ボーナス +${fx.arrivalBonusXp} XP`);
-  const statusItems = [
-    ["称号", `「${titleForLevel(info.level)}」`],
-    ["経験値", `${fmtXp(info.inLevel)} / ${XP_PER_LEVEL} XP（次まで ${fmtXp(info.next - state.game.xp)} XP・累計 ${fmtXp(state.game.xp)} XP）`],
-    ["スキルポイント", `所有 ${availableSp()} SP（使用 ${spentSp()} / 獲得 ${totalSp()}）`],
-    ["連続集中", `${days}日連続（XP倍率 ×${streakMultiplier(days).toFixed(2)}）`],
-    ["基礎スピード", `×${fx.baseSpeed.toFixed(2)}（1時間で${fmtKm(60 * fx.baseSpeed)}）`],
-    ["現在地", `${cur.name}（地球から ${fmtKm(dist)}）`],
-    ["次の目標", next ? `${next.name}まで あと${fmtKm(next.km - dist)}（勉強 約${fmtNum(remainingStudyMinutes(next.km - dist))}分）` : "全目的地到達"],
-    ["XP倍率", `基礎 ×${fx.baseXpMult.toFixed(2)}／全体 ×${fx.allXpMult.toFixed(2)}／デイリー ×${fx.dailyXpMult.toFixed(2)}`],
-    ["デイリー", `1日${fx.dailyCount}つ`],
-    ["条件ボーナス", condBonuses.length ? condBonuses.join("・") : "なし（スキルで解放）"],
+    `<span class="level-pill">Lv.${info.level}</span>` +
+    `<span class="skill-xp-wrap"><span class="xp-bar"><span class="xp-fill" style="width:${Math.round(info.progress * 100)}%"></span></span>` +
+    `<span class="skill-xp-text">${fmtXp(info.inLevel)} / ${XP_PER_LEVEL} XP（次のレベルまで あと ${fmtXp(info.next - state.game.xp)} XP）</span></span>` +
+    `<span class="skill-sp">SP ${availableSp()}</span>`;
+  // 宇宙船の性能のみ、4値に統一して表示する
+  const streakMult = streakMultiplier(days);
+  const sessionBoostPct = Math.round((fx.repeatXpBonus + fx.thirdPlusBonus) * 100);
+  const xpMult = Math.min(2.5, streakMult * fx.baseXpMult * fx.allXpMult);
+  const perfItems = [
+    ["基礎スピード", `×${fx.baseSpeed.toFixed(2)}`],
+    ["セッションブースト", `+${sessionBoostPct}%`],
+    ["連続集中ブースト", `×${streakMult.toFixed(2)}`],
+    ["経験値倍率", `×${xpMult.toFixed(2)}`],
   ];
-  document.getElementById("skillStatus").innerHTML =
-    `<div class="skill-status-title">現在のステータス</div>` +
-    statusItems.map(([k, v]) =>
-      `<div class="skill-status-item"><span class="skill-status-key">${esc(k)}</span><span class="skill-status-val">${esc(v)}</span></div>`).join("");
+  document.getElementById("skillStatus").innerHTML = perfItems.map(([k, v]) =>
+    `<div class="skill-perf-item"><span class="skill-perf-key">${esc(k)}</span><span class="skill-perf-val">${esc(v)}</span></div>`).join("");
   document.getElementById("skillRespecBtn").disabled = spentSp() === 0;
   const notice = document.getElementById("skillRefundNotice");
   const noticeText = state.game.skillRefundNotice
@@ -981,7 +940,7 @@ function renderSkillTree() {
     notice.classList.add("hidden");
   }
   document.getElementById("skillLegend").innerHTML = SKILL_BRANCHES.map((b) =>
-    `<span class="skill-legend-item" style="--branch:${b.color}"><i></i><strong>${esc(b.name)}</strong><span class="skill-legend-desc">${esc(b.desc)}</span></span>`).join("");
+    `<span class="skill-legend-item" style="--branch:${b.color}"><i></i><strong>${esc(b.name)}</strong></span>`).join("");
 
   // トレース（配線）: コア→各枝の入口、前提ノード→ノード
   const posById = {};
@@ -1079,37 +1038,26 @@ function renderSkillDetail() {
   const detail = document.getElementById("skillDetail");
   const skill = SKILL_BY_ID[selectedSkillId];
   if (!skill) {
-    detail.innerHTML = `<p class="note">回路上のノードを押すと詳細が表示され、SPで購入できます。ドラッグ／スクロールで基板全体を辿れます。菱形のノードはユニークスキルです。</p>`;
+    detail.innerHTML = `<p class="note">ノードを押すと詳細が表示されます。</p>`;
     return;
   }
   const branch = SKILL_BRANCHES.find((b) => b.id === skill.branch);
   const rank = skillRank(skill.id);
   const cls = skillStateClass(skill);
-  const reqText = skill.requires.length
-    ? skill.requires.map((req) => `${SKILL_BY_ID[req.id].name} Lv.${skillRank(req.id)}/${req.rank}${skillRank(req.id) >= req.rank ? "（達成）" : "（未達）"}`).join("＋")
-    : "前提なし";
   const canBuy = cls.includes("buyable");
-  const status = cls === "owned" ? `Lv.${rank}/${skill.maxRank} 完了` : cls === "locked" ? "前提スキル未達"
+  const status = cls === "owned" ? `Lv.${rank}/${skill.maxRank} 完了`
+    : cls === "locked" ? `前提: ${skill.requires.map((req) => `${SKILL_BY_ID[req.id].name} Lv.${req.rank}`).join("＋")}`
     : cls.includes("poor") ? `SP不足（あと${skill.cost - availableSp()} SP）`
     : `SP ${skill.cost} で Lv.${rank + 1} に強化`;
-  const nextText = rank >= skill.maxRank
-    ? (skill.unique ? "ユニークスキルはLv.1で完了し、次のスキルへ進めます。" : "Lv.5到達済み。次のスキルへ進めます。")
-    : `あと${skill.maxRank - rank}レベル（Lv.${skill.maxRank}）まで上げると次のスキルへ進めます。`;
   detail.innerHTML = `
     <div class="skill-detail-head">
       <span class="skill-icon" style="color:${branch.color}">${skillIconSvg(skill.icon)}</span>
       <strong>${esc(skill.name)}</strong>
-      <span class="skill-detail-branch" style="--branch:${branch.color}">${esc(branch.name)}</span>
       ${skill.unique ? `<span class="skill-unique-badge">ユニーク</span>` : ""}
-      <span class="skill-rank">レベル ${rank}/${skill.maxRank}</span>
+      <span class="skill-rank">Lv.${rank}/${skill.maxRank}${rank < skill.maxRank && !skill.unique ? `（Lv.${skill.maxRank}で次へ）` : ""}</span>
+      <button type="button" id="skillBuyBtn" class="btn ${canBuy ? "go" : "ghost"}" ${canBuy ? "" : "disabled"}>${esc(status)}</button>
     </div>
-    <p class="skill-detail-desc">${esc(skill.desc)}</p>
-    <p class="skill-detail-next">${esc(nextText)}</p>
-    <div class="skill-detail-meta">
-      <span>コスト: SP ${skill.cost}（所有 ${availableSp()} SP）</span>
-      <span>前提: ${esc(reqText)}</span>
-      <button type="button" id="skillBuyBtn" class="btn ${canBuy ? "go" : "ghost"}" ${canBuy ? "" : "disabled"}>${status}</button>
-    </div>`;
+    <p class="skill-detail-desc">${esc(skill.desc)}</p>`;
   const buyBtn = document.getElementById("skillBuyBtn");
   if (buyBtn && canBuy) buyBtn.addEventListener("click", () => buySkill(skill.id));
 }

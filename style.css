@@ -1110,3 +1110,31 @@ body::after {
 .circuit-node.partial .circuit-node-face { fill: color-mix(in srgb, var(--branch) 16%, rgba(10,18,48,.95)); }
 .circuit-node.partial .circuit-node-cost { fill: var(--branch); }
 .skill-detail-next { margin: 2px 0 8px; color: var(--glow); font-size: .88rem; font-weight: 700; }
+
+/* スキルツリー: レベル・経験値バーと宇宙船性能4値 */
+.skill-summary { flex: 1; min-width: 0; }
+.skill-xp-wrap { display: grid; gap: 3px; flex: 1; min-width: 170px; max-width: 420px; }
+.skill-xp-wrap .xp-bar { display: block; }
+.skill-xp-wrap .xp-fill { display: block; }
+.skill-xp-text { font-size: .84rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.skill-status {
+  grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 12px;
+}
+.skill-perf-item {
+  display: grid; gap: 2px; text-align: center; padding: 10px 6px;
+  border: 1px solid rgba(90,140,255,.35); border-radius: 10px;
+  background: rgba(14,22,56,.65);
+}
+.skill-perf-key { font-size: .8rem; font-weight: 700; letter-spacing: .06em; color: var(--muted); }
+.skill-perf-val {
+  font-size: 1.55rem; font-weight: 900; line-height: 1.15;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  color: #aef4ff; text-shadow: 0 0 12px rgba(46,230,255,.55);
+  font-variant-numeric: tabular-nums;
+}
+.skill-detail-head .btn { margin-left: auto; }
+.skill-detail-desc { margin: 6px 0 0; }
+@media (max-width: 720px) {
+  .skill-status { grid-template-columns: repeat(2, 1fr); }
+  .skill-perf-val { font-size: 1.35rem; }
+}
