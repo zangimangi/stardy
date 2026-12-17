@@ -1,11 +1,11 @@
 // 資産を更新したら CACHE のバージョンと index.html の ?v= を上げること
-const CACHE = "study-quest-v38";
+const CACHE = "study-quest-v39";
 const ASSETS = [
   "./",
   "index.html",
-  "style.css?v=38",
-  "app.js?v=38",
-  "bg-themes.js?v=38",
+  "style.css?v=39",
+  "app.js?v=39",
+  "bg-themes.js?v=39",
   "manifest.webmanifest",
   "icon.svg",
 ];

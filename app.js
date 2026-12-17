@@ -1884,9 +1884,8 @@ document.querySelectorAll(".tabs button").forEach((btn) => {
 });
 
 
-/* ---------- ターミナル: 操作ログ / コマンド入力（v38） ----------
-   表示はすべて実データ。コマンドは既存機能を実際に実行する。 */
-const termHistory = [];
+/* ---------- ターミナル: 操作ログ（v39） ----------
+   表示はすべて実データ。 */
 function termNow() {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, "0");
@@ -1913,67 +1912,14 @@ function renderTermLog() {
     : `position=${cur.name} next=-- (final destination reached)`;
   const lines = [
     `[${termNow()}] stardy sys-01 · data=localStorage records=${state.records.length}`,
-    `> status`,
     `  level=Lv.${info.level} xp=${fmtXp(info.inLevel)}/${XP_PER_LEVEL} sp=${availableSp()} streak=${streakDays()}d`,
     `  today=${todayMin}m sessions=${sessions} daily=${done}/${tasks.length}`,
     `  ${nextLine}`,
     `  timer=${timerStateWord()} focus=${state.settings.focusMin}m break=${state.settings.breakMin}m`,
-    ...termHistory.slice(-6),
   ];
-  box.innerHTML = lines.map((l) => {
-    const cls = l.startsWith(">") || l.startsWith("$") ? "term-cmd"
-      : l.includes("error") ? "term-err" : "";
-    return `<div class="term-line ${cls}">${esc(l)}</div>`;
-  }).join("");
+  box.innerHTML = lines.map((l) =>
+    `<div class="term-line">${esc(l)}</div>`).join("");
 }
-function termPush(line) { termHistory.push(line); renderTermLog(); }
-function runTermCommand(raw) {
-  const cmd = raw.trim().toLowerCase();
-  if (!cmd) return;
-  termHistory.push(`$ ${cmd}`);
-  const tabBtn = (name) => document.querySelector(`.tabs button[data-tab="${name}"]`);
-  switch (cmd) {
-    case "help":
-      termPush("  help/status: この一覧と状態表示 · timer/stats/progress/settings: タブ切替");
-      termPush("  start/pause: タイマー操作 · daily: デイリー · skills: スキルツリー · clear: ログ消去");
-      break;
-    case "status":
-      termPush(`  ok · ${timerStateWord()} · ${termNow()}`);
-      break;
-    case "timer": case "stats": case "progress": case "settings":
-      tabBtn(cmd).click();
-      termPush(`  module=${cmd} active`);
-      break;
-    case "start":
-      if (timer.running) termPush("  error: timer already running");
-      else { document.getElementById("startPauseBtn").click(); termPush("  timer started"); }
-      break;
-    case "pause":
-      if (!timer.running) termPush("  error: timer not running");
-      else { document.getElementById("startPauseBtn").click(); termPush("  timer paused"); }
-      break;
-    case "daily":
-      document.getElementById("dailyOpenBtn").click();
-      termPush("  daily opened");
-      break;
-    case "skills":
-      openSkillTree();
-      termPush("  skill tree opened");
-      break;
-    case "clear":
-      termHistory.length = 0;
-      renderTermLog();
-      break;
-    default:
-      termPush(`  error: unknown command "${cmd}" (try: help)`);
-  }
-}
-document.getElementById("termForm").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const input = document.getElementById("termInput");
-  runTermCommand(input.value);
-  input.value = "";
-});
 function renderSysbar() {
   const clock = termNow();
   const sc = document.getElementById("sysClock");

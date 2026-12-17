@@ -2988,7 +2988,7 @@ body::after {
 .note { color: var(--muted); font-size: .85rem; }
 .field-label { letter-spacing: .16em; color: var(--muted); }
 
-/* ---- ボタン / 入力: 物理スイッチ＋コマンド欄 ---- */
+/* ---- ボタン / 入力: 物理スイッチ ---- */
 .btn {
   background: var(--panel-2);
   border: 1px solid var(--border-strong);
@@ -3289,7 +3289,7 @@ input[type="checkbox"]:checked { background: #16241b; box-shadow: inset 3px 0 0 
 }
 .skill-summary { letter-spacing: .08em; }
 
-/* ---- 操作ログ / コマンド入力 ---- */
+/* ---- 操作ログ ---- */
 .term-log {
   background: var(--panel);
   border: 1px solid var(--border);
@@ -3310,28 +3310,6 @@ input[type="checkbox"]:checked { background: #16241b; box-shadow: inset 3px 0 0 
   padding-bottom: 4px;
 }
 .term-line { min-height: 1.7em; }
-.term-line.term-cmd { color: var(--ok); }
-.term-line.term-err { color: var(--warn); }
-.term-form {
-  display: flex; align-items: center; gap: 9px;
-  border-top: 1px solid var(--border);
-  padding-top: 9px; margin-top: 4px;
-}
-.term-prompt { color: var(--ok); font-size: .85rem; letter-spacing: .04em; white-space: nowrap; }
-.term-form input {
-  flex: 1; min-width: 0;
-  background: transparent; border: none; outline: none;
-  color: var(--text); font-family: var(--font-mono); font-size: .9rem;
-  caret-color: var(--ok);
-  padding: 2px 0;
-}
-.term-form input:focus { outline: none; border: none; }
-.term-form input::placeholder { color: var(--muted); opacity: .65; }
-.term-hint {
-  margin: 7px 0 2px; font-size: .68rem; letter-spacing: .08em; color: var(--muted);
-  overflow-x: auto; white-space: nowrap;
-}
-
 /* ---- 性能維持 ---- */
 .tabs button.active, .daily-edge-tab, .xp-fill::after,
 .timer-ring-wrap::before, .timer-ring-wrap::after,

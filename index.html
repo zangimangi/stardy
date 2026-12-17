@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stardy">
-  <link rel="stylesheet" href="style.css?v=38">
+  <link rel="stylesheet" href="style.css?v=39">
 </head>
 <body>
   <div id="windowTarget" class="window-target" aria-hidden="true"></div>
@@ -175,19 +175,13 @@
     </section>
 
 
-    <!-- 操作ログ / コマンド入力（実データ・実機能と連動） -->
-    <section class="term-log" aria-label="操作ログとコマンド入力">
+    <!-- 操作ログ（実データ表示） -->
+    <section class="term-log" aria-label="操作ログ">
       <div class="term-head">
         <span>OPERATION LOG · LOG-05</span>
         <span id="termClock" class="term-clock">--:--:--</span>
       </div>
       <div id="termLines" class="term-lines" aria-live="polite"></div>
-      <form id="termForm" class="term-form">
-        <label for="termInput" class="term-prompt">crew@stardy:~$</label>
-        <input id="termInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
-               placeholder="help" aria-label="コマンド入力。helpで一覧を表示">
-      </form>
-      <p class="term-hint">commands: help / status / timer / stats / progress / settings / start / pause / daily / skills / clear</p>
     </section>
 
     <!-- デイリーポップアップ -->
@@ -267,6 +261,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=38"></script>
+  <script src="app.js?v=39"></script>
 </body>
 </html>
