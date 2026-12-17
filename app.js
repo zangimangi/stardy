@@ -13,7 +13,7 @@ function uid() {
 function defaultState() {
   return {
     version: 1,
-    settings: { focusMin: 25, breakMin: 5, sound: true, bgTheme: "earth" },
+    settings: { focusMin: 25, breakMin: 5, sound: true, bgTheme: "auto" },
     tags: [], // デフォルトタグなし。設定または記録時に追加する
     selectedTagId: null,
     records: [], // {id, date, tagId, durationSec, cycles, endedAt}
@@ -54,8 +54,8 @@ function loadState() {
       dailyBonus: parsed.dailyBonus && typeof parsed.dailyBonus === "object" ? parsed.dailyBonus : {},
       legacyDefaultTagsRemoved: !!parsed.legacyDefaultTagsRemoved,
     };
-    if (!["earth", "iss", "moon", "venus", "mars", "mercury", "sun", "jupiter", "saturn", "uranus", "neptune"].includes(result.settings.bgTheme)) {
-      result.settings.bgTheme = "earth";
+    if (!["auto", "earth", "iss", "moon", "venus", "mars", "mercury", "sun", "jupiter", "saturn", "uranus", "neptune"].includes(result.settings.bgTheme)) {
+      result.settings.bgTheme = "auto";
     }
     delete result.tasks; // 旧仕様（手動タスク一覧）は使わない
     delete result.dailyOverrides;
@@ -490,17 +490,36 @@ function bgThemeUnlocked(id) {
   if (id === "earth") return true;
   return reachedPlaces().some((p) => p.id === id);
 }
+function nextDestination() {
+  return nextPlace(distanceKm()) || DESTINATIONS[DESTINATIONS.length - 1];
+}
 function applyBgTheme() {
-  let id = state.settings.bgTheme || "earth";
-  if (!bgThemeUnlocked(id)) id = "earth";
+  const selected = state.settings.bgTheme || "auto";
+  let id = selected === "auto" ? nextDestination().id : selected;
+  if (selected !== "auto" && !bgThemeUnlocked(id)) id = "earth";
   document.body.dataset.bgTheme = id;
-  return id;
+  const label = document.getElementById("windowTarget");
+  if (label) {
+    const place = BG_THEMES.find((p) => p.id === id);
+    label.textContent = selected === "auto" ? `次の目的地 ${place.name}` : place.name;
+  }
+  return selected;
 }
 function renderBgThemes() {
   const current = applyBgTheme();
   const list = document.getElementById("bgThemeList");
   if (!list) return;
-  list.innerHTML = BG_THEMES.map((p) => {
+  const autoPlace = nextDestination();
+  const autoBtn = `<button type="button" class="bg-theme-btn ${current === "auto" ? "selected" : ""}"
+      data-bg-theme="auto" aria-pressed="${current === "auto"}" aria-label="背景テーマ 自動（次の目的地 ${esc(autoPlace.name)}）">
+    <span class="bg-theme-preview" style="background:
+      radial-gradient(circle at 78% 118%, ${autoPlace.color2} 0, ${autoPlace.color} 42%, transparent 43%),
+      radial-gradient(ellipse at 18% 0%, ${autoPlace.color}55, transparent 60%),
+      linear-gradient(180deg, #070b26, #04061a)"></span>
+    <span class="bg-theme-name">自動</span>
+    <span class="bg-theme-status">${current === "auto" ? "選択中" : `次の目的地 ${esc(autoPlace.name)}`}</span>
+  </button>`;
+  list.innerHTML = autoBtn + BG_THEMES.map((p) => {
     const unlocked = bgThemeUnlocked(p.id);
     const selected = current === p.id;
     return `<button type="button" class="bg-theme-btn ${selected ? "selected" : ""} ${unlocked ? "" : "locked"}"
@@ -518,11 +537,13 @@ function renderBgThemes() {
   }).join("");
   list.querySelectorAll("[data-bg-theme]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      if (!bgThemeUnlocked(btn.dataset.bgTheme)) return;
+      if (btn.dataset.bgTheme !== "auto" && !bgThemeUnlocked(btn.dataset.bgTheme)) return;
       state.settings.bgTheme = btn.dataset.bgTheme;
       save();
       renderBgThemes();
-      toast(`背景テーマを「${BG_THEMES.find((p) => p.id === btn.dataset.bgTheme).name}」に変更しました`);
+      const name = btn.dataset.bgTheme === "auto" ? "自動（次の目的地）"
+        : BG_THEMES.find((p) => p.id === btn.dataset.bgTheme).name;
+      toast(`背景テーマを「${name}」に変更しました`);
     });
   });
 }
@@ -1190,6 +1211,69 @@ function beep() {
     });
   } catch (e) { /* 音が出なくても動作は続ける */ }
 }
+/* 機械的なクリック音（Web Audio合成。見た目・サウンドのみのUI変更） */
+let lastMechSoundAt = 0;
+function mechSound(kind, force) {
+  if (!state.settings.sound && !force) return;
+  const nowMs = performance.now();
+  if (nowMs - lastMechSoundAt < 45) return; // 連打で耳障りにならないよう間引く
+  lastMechSoundAt = nowMs;
+  try {
+    const ctx = beep.ctx || (beep.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    if (ctx.state === "suspended") ctx.resume();
+    const t = ctx.currentTime;
+    const conf = {
+      click:   { freq: 1900, dur: 0.045, gain: 0.05,  noise: 0.035 },
+      toggle:  { freq: 1250, dur: 0.06,  gain: 0.055, noise: 0.045 },
+      confirm: { freq: 840,  dur: 0.11,  gain: 0.07,  noise: 0.05 },
+      close:   { freq: 620,  dur: 0.07,  gain: 0.05,  noise: 0.04 },
+    }[kind] || { freq: 1600, dur: 0.05, gain: 0.05, noise: 0.04 };
+    // 金属スイッチの打撃音: 短いノイズバースト＋矩形波の減衰
+    const noiseLen = Math.max(1, Math.floor(ctx.sampleRate * 0.03));
+    const buffer = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < noiseLen; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / noiseLen);
+    const noise = ctx.createBufferSource(); noise.buffer = buffer;
+    const noiseFilter = ctx.createBiquadFilter();
+    noiseFilter.type = "bandpass"; noiseFilter.frequency.value = conf.freq * 1.6; noiseFilter.Q.value = 1.1;
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(conf.noise, t);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+    noise.connect(noiseFilter).connect(noiseGain).connect(ctx.destination);
+    noise.start(t);
+    const osc = ctx.createOscillator(); osc.type = "square";
+    osc.frequency.setValueAtTime(conf.freq, t);
+    osc.frequency.exponentialRampToValueAtTime(conf.freq * 0.55, t + conf.dur);
+    const oscFilter = ctx.createBiquadFilter();
+    oscFilter.type = "lowpass"; oscFilter.frequency.value = 3200;
+    const oscGain = ctx.createGain();
+    oscGain.gain.setValueAtTime(conf.gain, t);
+    oscGain.gain.exponentialRampToValueAtTime(0.001, t + conf.dur);
+    osc.connect(oscFilter).connect(oscGain).connect(ctx.destination);
+    osc.start(t); osc.stop(t + conf.dur + 0.02);
+    if (kind === "confirm") { // 確定音は2段のラッチ音
+      const osc2 = ctx.createOscillator(); osc2.type = "square";
+      osc2.frequency.setValueAtTime(conf.freq * 1.5, t + 0.055);
+      const g2 = ctx.createGain();
+      g2.gain.setValueAtTime(conf.gain * 0.8, t + 0.055);
+      g2.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      osc2.connect(g2).connect(ctx.destination);
+      osc2.start(t + 0.055); osc2.stop(t + 0.18);
+    }
+  } catch (e) { /* 音が出なくても動作は続ける */ }
+}
+document.addEventListener("pointerdown", (e) => {
+  const el = e.target.closest("button, .git-row, .bg-theme-btn, [data-tab]");
+  if (!el || el.disabled) return;
+  if (el.id === "skillBuyBtn" || el.classList.contains("go")) mechSound("confirm");
+  else if (el.classList.contains("modal-close")) mechSound("close");
+  else mechSound("click");
+}, true);
+document.addEventListener("change", (e) => {
+  if (e.target.matches('input[type="checkbox"], select')) {
+    mechSound("toggle", e.target.id === "soundToggle" && e.target.checked);
+  }
+}, true);
 function tick() {
   if (!timer.running) return;
   let guard = 0;
