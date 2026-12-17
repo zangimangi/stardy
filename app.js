@@ -997,10 +997,8 @@ function renderSkillTree() {
     `<span class="skill-legend-item" style="--branch:${b.color}"><i></i><strong>${esc(b.name)}</strong></span>`).join("");
   document.getElementById("skillSpFixed").textContent = `SP ${availableSp()}`;
 
-  /* git graph風レイアウト: 3枝が縦レーンとして伸び、ノードがコミットのように並ぶ。
-     支線は本線から分岐するサブレーン。操作は上下スクロールのみ。 */
-  const ROW_H = 60;
-  const LANE_X = { base: 24, session: 66, continuity: 108 };
+  /* git graph風レイアウト: 中央上部の起点(0)から左下・真下・右下へ3枝が分かれ、
+     各枝がそのまま下へ伸びる。操作は上下スクロールのみ。 */
   const depthOf = {};
   const calcDepth = (skill) => {
     if (depthOf[skill.id]) return depthOf[skill.id];
@@ -1009,62 +1007,37 @@ function renderSkillTree() {
     return depthOf[skill.id];
   };
   SKILLS.forEach(calcDepth);
-  const branchOrder = { base: 0, session: 1, continuity: 2 };
-  const rows = [...SKILLS].sort((a, b) =>
-    depthOf[a.id] - depthOf[b.id]
-    || branchOrder[a.branch] - branchOrder[b.branch]
-    || (a.slot[0] === "s" ? 0 : 1) - (b.slot[0] === "s" ? 0 : 1));
-  const laneX = (skill) => LANE_X[skill.branch] + (skill.slot[0] === "s" ? 0 : 22);
-  const posById = {};
-  rows.forEach((skill, i) => { posById[skill.id] = { x: laneX(skill), y: i * ROW_H + ROW_H / 2 }; });
-  const graphH = rows.length * ROW_H;
-  const curve = (x1, y1, x2, y2) => x1 === x2
-    ? `M${x1} ${y1} V${y2}`
-    : `M${x1} ${y1} C${x1} ${y1 + 34}, ${x2} ${y2 - 34}, ${x2} ${y2}`;
-  let edges = "";
-  for (const skill of rows) {
-    const branch = SKILL_BRANCHES.find((b) => b.id === skill.branch);
-    const p = posById[skill.id];
-    const cls = skillRank(skill.id) > 0 ? "active" : skillPrereqMet(skill) ? "available" : "locked";
-    if (!skill.requires.length) {
-      edges += `<path class="git-edge ${cls}" style="--branch:${branch.color}" d="${curve(66, 4, p.x, p.y)}"/>`;
-    }
-    for (const req of skill.requires) {
-      const q = posById[req.id];
-      edges += `<path class="git-edge ${cls}" style="--branch:${branch.color}" d="${curve(q.x, q.y, p.x, p.y)}"/>`;
-    }
-  }
-  const dots = rows.map((skill) => {
-    const branch = SKILL_BRANCHES.find((b) => b.id === skill.branch);
-    const p = posById[skill.id];
-    const cls = skillStateClass(skill);
-    const r = skill.unique ? 17 : 15;
-    const diamond = skill.unique
-      ? `<polygon class="git-diamond" points="${p.x},${p.y - r - 6} ${p.x + r + 6},${p.y} ${p.x},${p.y + r + 6} ${p.x - r - 6},${p.y}"/>` : "";
-    return `<g class="git-node ${cls}${skill.unique ? " unique" : ""}${selectedSkillId === skill.id ? " selected" : ""}" style="--branch:${branch.color}">
-      ${diamond}
-      <circle class="git-node-ring" cx="${p.x}" cy="${p.y}" r="${r}"/>
-      <g class="git-node-icon" transform="translate(${p.x - 9} ${p.y - 9}) scale(0.75)">${SKILL_ICON_PATHS[skill.icon] || SKILL_ICON_PATHS.star}</g>
-    </g>`;
+  const fanX = [150, 450, 750];
+  const fan = `<div class="git-fan-wrap"><svg class="git-fan" viewBox="0 0 900 92" preserveAspectRatio="none" aria-hidden="true">
+    ${SKILL_BRANCHES.map((b, i) =>
+      `<path class="git-fan-edge" style="--branch:${b.color}" d="M450 20 C450 58, ${fanX[i]} 40, ${fanX[i]} 92"/>`).join("")}
+  </svg><span class="git-fan-core"><svg viewBox="0 0 24 24" aria-hidden="true">${SKILL_ICON_PATHS.core}</svg></span></div>`;
+  const columns = SKILL_BRANCHES.map((branch) => {
+    const list = SKILLS.filter((sk) => sk.branch === branch.id)
+      .sort((a, b) => depthOf[a.id] - depthOf[b.id]
+        || (a.slot[0] === "s" ? 0 : 1) - (b.slot[0] === "s" ? 0 : 1));
+    const rowHtml = list.map((skill) => {
+      const cls = skillStateClass(skill);
+      const rank = skillRank(skill.id);
+      const status = cls === "owned" ? `Lv.${rank}/${skill.maxRank} 完了` : `Lv.${rank}/${skill.maxRank}・SP ${skill.cost}`;
+      const side = skill.slot[0] !== "s";
+      return `<button type="button" class="git-row ${cls}${side ? " side" : ""}${selectedSkillId === skill.id ? " selected" : ""}"
+          style="--branch:${branch.color}" data-skill-id="${skill.id}"
+          aria-label="${esc(skill.name)} ${status} ${esc(skill.desc)}">
+        <span class="git-dot ${cls}${skill.unique ? " unique" : ""}">
+          <svg viewBox="0 0 24 24" aria-hidden="true">${SKILL_ICON_PATHS[skill.icon] || SKILL_ICON_PATHS.star}</svg>
+        </span>
+        <span class="git-row-main"><span class="git-row-name">${esc(skill.name)}</span>
+        ${skill.unique ? `<span class="skill-unique-badge">ユニーク</span>` : ""}</span>
+        <span class="git-row-sub"><span class="git-row-status">${status}</span></span>
+      </button>`;
+    }).join("");
+    return `<div class="git-column" style="--branch:${branch.color}">
+      <div class="git-column-head">${esc(branch.name)}</div>
+      <div class="git-lane">${rowHtml}</div>
+    </div>`;
   }).join("");
-  const rowHtml = rows.map((skill) => {
-    const branch = SKILL_BRANCHES.find((b) => b.id === skill.branch);
-    const cls = skillStateClass(skill);
-    const rank = skillRank(skill.id);
-    const status = cls === "owned" ? `Lv.${rank}/${skill.maxRank} 完了` : `Lv.${rank}/${skill.maxRank}・SP ${skill.cost}`;
-    return `<button type="button" class="git-row ${cls}${selectedSkillId === skill.id ? " selected" : ""}"
-        style="--branch:${branch.color}" data-skill-id="${skill.id}"
-        aria-label="${esc(skill.name)} ${status} ${esc(skill.desc)}">
-      <span class="git-row-main"><span class="git-row-name">${esc(skill.name)}</span>
-      ${skill.unique ? `<span class="skill-unique-badge">ユニーク</span>` : ""}</span>
-      <span class="git-row-sub"><span class="git-row-branch">${esc(branch.name)}</span><span class="git-row-status">${status}</span></span>
-    </button>`;
-  }).join("");
-  document.getElementById("skillTree").innerHTML =
-    `<svg class="git-graph-svg" width="158" height="${graphH}" viewBox="0 0 158 ${graphH}" aria-hidden="true">
-       <circle class="git-core-dot" cx="66" cy="4" r="5"/>${edges}${dots}
-     </svg>
-     <div class="git-rows">${rowHtml}</div>`;
+  document.getElementById("skillTree").innerHTML = fan + `<div class="git-columns">${columns}</div>`;
   document.querySelectorAll("#skillTree [data-skill-id]").forEach((el) => {
     el.addEventListener("click", () => selectSkill(el.dataset.skillId));
   });
