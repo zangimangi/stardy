@@ -513,7 +513,7 @@ function loadBgThemeImages() {
   if (bgThemeImagesRequested || window.BG_THEME_IMAGES) return;
   bgThemeImagesRequested = true;
   const script = document.createElement("script");
-  script.src = "bg-themes.js?v=26";
+  script.src = "bg-themes.js?v=27";
   script.onload = () => { applyBgTheme(); renderBgThemes(); };
   document.head.appendChild(script);
 }
