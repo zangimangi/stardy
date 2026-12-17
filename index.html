@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="スタディクエスト">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <main class="wrap">
@@ -41,6 +41,10 @@
       <button type="button" data-tab="stats">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
         統計
+      </button>
+      <button type="button" data-tab="progress">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="19" r="2.4"/><circle cx="19" cy="5" r="2.4"/><path d="M7 17.5C11 15 9 10 13 8.5c1.2-.5 2.4-.7 3.6-.6" stroke-dasharray="2.5 2.5"/></svg>
+        進捗
       </button>
       <button type="button" data-tab="settings">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
@@ -141,6 +145,21 @@
       <div id="badgeGrid" class="badge-grid"></div>
     </section>
 
+    <!-- 進捗（宇宙の旅） -->
+    <section id="panel-progress" class="panel hidden" data-panel="progress">
+      <h2>進捗 — 宇宙の旅</h2>
+      <div id="progressSummary" class="progress-summary"></div>
+      <div id="spaceMap" class="space-map" role="img" aria-label="地球から各惑星・太陽までの旅路マップ"></div>
+      <div class="space-legend">
+        <span><i class="legend-dot reached"></i>到達済み</span>
+        <span><i class="legend-dot next"></i>次の目的地</span>
+        <span><i class="legend-dot locked"></i>未到達</span>
+        <span>🚀 現在地</span>
+      </div>
+      <ul id="progressPlanetList" class="planet-list"></ul>
+      <p class="note">勉強1分で1m進みます。マップ上の位置は到達距離の対数スケールで配置しているため、遠くの惑星ほど間隔が圧縮されています。惑星に到達するとテーマがその惑星の色に変わります。</p>
+    </section>
+
     <!-- 設定 -->
     <section id="panel-settings" class="panel hidden" data-panel="settings">
       <h2>設定</h2>
@@ -230,6 +249,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

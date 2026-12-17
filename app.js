@@ -257,6 +257,93 @@ function renderSpace() {
   }).join("");
   applyPlanetTheme();
 }
+
+/* 進捗タブ：宇宙の旅マップ（対数スケールで惑星を配置し、現在地マーカーを移動） */
+function planetMapX(threshold) {
+  const lo = Math.log10(PLANETS[0].threshold), hi = Math.log10(PLANETS[PLANETS.length - 1].threshold);
+  return 92 + ((Math.log10(threshold) - lo) / (hi - lo)) * 556; // 92..648
+}
+function distanceMapX(dist) {
+  if (dist <= 0) return 44;
+  if (dist < PLANETS[0].threshold) return 44 + (dist / PLANETS[0].threshold) * (planetMapX(PLANETS[0].threshold) - 44);
+  if (dist >= PLANETS[PLANETS.length - 1].threshold) return 676;
+  const lo = Math.log10(PLANETS[0].threshold), hi = Math.log10(PLANETS[PLANETS.length - 1].threshold);
+  return 92 + ((Math.log10(dist) - lo) / (hi - lo)) * 556;
+}
+function renderProgress() {
+  const dist = distanceM();
+  const cur = currentPlanet(dist);
+  const next = nextPlanet(dist);
+  const reached = reachedPlanets();
+  document.getElementById("progressSummary").innerHTML =
+    `<div class="progress-stat"><span class="progress-num">${fmtNum(dist)}m</span><span class="progress-cap">地球からの距離（累計勉強 ${fmtNum(totalStudyMinutes())}分）</span></div>` +
+    `<div class="progress-stat"><span class="progress-num">${esc(cur.name)}</span><span class="progress-cap">現在地</span></div>` +
+    `<div class="progress-stat"><span class="progress-num">${next ? `あと${fmtNum(next.threshold - dist)}m` : "到達完了"}</span><span class="progress-cap">${next ? `次の目的地：${esc(next.name)}` : "全天体到達"}</span></div>`;
+  const W = 720, H = 360;
+  const bodies = [EARTH, ...PLANETS];
+  const pts = bodies.map((p, i) => ({
+    p,
+    x: p.id === "earth" ? 44 : planetMapX(p.threshold),
+    y: i % 2 === 0 ? 218 : 128,
+    r: p.id === "sun" ? 34 : p.id === "jupiter" ? 27 : p.id === "saturn" ? 23 : p.id === "earth" ? 20 : 17,
+  }));
+  // 星空（決定的な擬似乱数で毎回同じ配置）
+  let seed = 42;
+  const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  let stars = "";
+  for (let i = 0; i < 90; i += 1) {
+    stars += `<circle cx="${(rand() * W).toFixed(1)}" cy="${(rand() * H).toFixed(1)}" r="${(rand() * 1.5 + 0.5).toFixed(1)}" class="map-star" opacity="${(rand() * 0.7 + 0.25).toFixed(2)}"/>`;
+  }
+  const pathD = pts.map((pt, i) => `${i === 0 ? "M" : "L"} ${pt.x.toFixed(1)} ${pt.y}`).join(" ");
+  const markerX = distanceMapX(dist);
+  // マーカーのyは経路上の補間
+  let markerY = pts[0].y;
+  for (let i = 1; i < pts.length; i += 1) {
+    if (markerX <= pts[i].x) {
+      const t = (markerX - pts[i - 1].x) / Math.max(1, pts[i].x - pts[i - 1].x);
+      markerY = pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t;
+      break;
+    }
+    markerY = pts[i].y;
+  }
+  const bodySvg = pts.map((pt) => {
+    const p = pt.p;
+    const done = p.id === "earth" || reached.some((r) => r.id === p.id);
+    const isCur = cur.id === p.id;
+    const isNext = next && next.id === p.id;
+    const labelY = pt.y > 180 ? pt.y + pt.r + 22 : pt.y - pt.r - 12;
+    const subY = labelY + (pt.y > 180 ? 17 : -2);
+    return `<g class="map-body ${done ? "reached" : "locked"} ${isCur ? "current" : ""} ${isNext ? "next" : ""}">
+      ${isNext ? `<circle cx="${pt.x}" cy="${pt.y}" r="${pt.r + 9}" class="map-pulse"/>` : ""}
+      ${p.id === "saturn" ? `<ellipse cx="${pt.x}" cy="${pt.y}" rx="${pt.r + 15}" ry="${(pt.r + 15) * 0.32}" class="map-ring" transform="rotate(-14 ${pt.x} ${pt.y})"/>` : ""}
+      <circle cx="${pt.x}" cy="${pt.y}" r="${pt.r}" fill="url(#grad-${p.id})" class="map-orb"/>
+      <text x="${pt.x}" y="${labelY}" class="map-label" text-anchor="middle">${esc(p.name)}${isCur ? "（現在地）" : ""}</text>
+      <text x="${pt.x}" y="${subY}" class="map-sub" text-anchor="middle">${p.id === "earth" ? "出発" : done ? "到達済み" : `${fmtNum(p.threshold)}m`}</text>
+    </g>`;
+  }).join("");
+  const defs = bodies.map((p) => `<radialGradient id="grad-${p.id}" cx="35%" cy="32%" r="80%">
+      <stop offset="0%" stop-color="${p.color2}"/><stop offset="100%" stop-color="${p.color}"/>
+    </radialGradient>`).join("");
+  document.getElementById("spaceMap").innerHTML =
+    `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>${defs}</defs>${stars}
+      <path d="${pathD}" class="map-route"/>
+      <path d="${pathD}" class="map-route-done" stroke-dasharray="${Math.max(0, (markerX - 44))} 2000"/>
+      ${bodySvg}
+      <g class="map-marker" transform="translate(${markerX.toFixed(1)} ${(markerY - 34).toFixed(1)})">
+        <text text-anchor="middle" class="map-rocket">🚀</text>
+      </g>
+    </svg>`;
+  document.getElementById("progressPlanetList").innerHTML = PLANETS.map((p) => {
+    const done = reached.some((r) => r.id === p.id);
+    const isCur = cur.id === p.id;
+    return `<li class="${done ? "reached" : ""} ${isCur ? "current" : ""}">
+      <span class="planet-dot" style="background:radial-gradient(circle at 32% 30%, ${p.color2}, ${p.color} 68%)"></span>
+      <span class="planet-name">${esc(p.name)}</span>
+      <span class="planet-meta">${fmtNum(p.threshold)}m（勉強 ${fmtNum(p.threshold)}分）・実距離 ${fmtRealKm(p.realKm)}</span>
+      <span class="planet-status">${isCur ? "現在地" : done ? "到達済み" : `あと${fmtNum(p.threshold - dist)}m`}</span>
+    </li>`;
+  }).join("");
+}
 function renderPlanetThemeSettings() {
   const list = document.getElementById("planetThemeList");
   const mode = state.settings.planetTheme || "auto";
@@ -834,6 +921,7 @@ document.getElementById("finishBtn").addEventListener("click", () => {
   renderAll();
   syncPlanets(true);
   renderSpace();
+  renderProgress();
   renderPlanetThemeSettings();
   toast(`「${tag.name}」${formatDuration(totalSec)}を記録しました（宇宙を ${fmtNum(Math.floor(totalSec / 60))}m 進みました）`);
   syncBadges(true);
@@ -1277,6 +1365,7 @@ document.querySelectorAll(".tabs button").forEach((btn) => {
     document.querySelectorAll("[data-panel]").forEach((panel) =>
       panel.classList.toggle("hidden", panel.dataset.panel !== btn.dataset.tab));
     if (btn.dataset.tab === "stats") renderStats();
+    if (btn.dataset.tab === "progress") renderProgress();
   });
 });
 
@@ -1289,6 +1378,7 @@ function renderAll() {
   renderDaily();
   renderAccentSettings();
   renderSpace();
+  renderProgress();
   renderPlanetThemeSettings();
   renderTimer();
 }

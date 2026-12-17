@@ -608,3 +608,37 @@ body { transition: background-color .6s ease, color .6s ease; }
 .planet-name { font-weight: 800; min-width: 3.2em; }
 .planet-meta { color: var(--muted); font-size: .84rem; }
 .planet-status { margin-left: auto; font-weight: 700; font-size: .86rem; color: var(--primary); white-space: nowrap; }
+
+/* ---------- 進捗タブ：宇宙マップ ---------- */
+.progress-summary { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.progress-stat {
+  flex: 1 1 150px; background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 13px; padding: 10px 14px; display: flex; flex-direction: column;
+}
+.progress-num { font-weight: 800; font-size: 1.25rem; color: var(--primary); }
+.progress-cap { color: var(--muted); font-size: .82rem; }
+.space-map {
+  border-radius: 16px; overflow: hidden;
+  background: radial-gradient(ellipse at 18% 30%, #1d2a5e 0%, #0b1030 55%, #05071c 100%);
+  border: 1px solid #26306b;
+}
+.space-map svg { display: block; width: 100%; height: auto; }
+.map-star { fill: #ffffff; }
+.map-route { fill: none; stroke: rgba(255,255,255,.28); stroke-width: 2.5; stroke-dasharray: 3 7; stroke-linecap: round; }
+.map-route-done { fill: none; stroke: #ffc93a; stroke-width: 3.5; stroke-linecap: round; opacity: .9; }
+.map-orb { stroke: rgba(255,255,255,.35); stroke-width: 1; }
+.map-body.locked .map-orb { filter: grayscale(.75) brightness(.62); }
+.map-body.current .map-orb { stroke: #ffc93a; stroke-width: 3; }
+.map-ring { fill: none; stroke: #e8d9a8; stroke-width: 4; opacity: .85; }
+.map-body.locked .map-ring { opacity: .35; }
+.map-label { fill: #ffffff; font-size: 16px; font-weight: 800; }
+.map-sub { fill: #aeb9e8; font-size: 12.5px; font-weight: 600; }
+.map-body.locked .map-label { fill: #8b94bd; }
+.map-pulse { fill: none; stroke: #ffc93a; stroke-width: 2.5; opacity: .8; animation: mapPulse 1.8s ease-out infinite; transform-origin: center; transform-box: fill-box; }
+@keyframes mapPulse { 0% { transform: scale(.82); opacity: .9; } 100% { transform: scale(1.35); opacity: 0; } }
+.map-rocket { font-size: 27px; }
+.space-legend { display: flex; gap: 16px; flex-wrap: wrap; margin: 10px 2px 4px; font-size: .86rem; color: var(--muted); font-weight: 600; }
+.legend-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend-dot.reached { background: var(--accent); }
+.legend-dot.next { background: transparent; border: 2.5px solid #e8a13a; }
+.legend-dot.locked { background: #9a9a9a; filter: grayscale(1); }
