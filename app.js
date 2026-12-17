@@ -191,7 +191,7 @@ const ALL_CLEAR_BONUS_XP = 20;
 /* ---------- スキルツリー（回路型・3枝48ノード） ----------
    レベルアップごとにSPを1獲得。中央コアから3本の回路が放射状に広がる。
    序盤は控えめ（基礎スピード ×1.01〜×1.05）だが、深いノードほど速度倍率が
-   指数的に伸び、全取得で基礎スピードは約×40,000になる（実距離のまま海王星へ
+   指数的に伸び、全取得で基礎スピードは約×20,000になる（実距離のまま海王星へ
    到達可能にするためのバランス）。XP倍率は連続ボーナス込みでも×2.5で頭打ち。
    効果は skillEffects() に集約し、XP付与・距離計算・デイリー数に実際に反映する。 */
 const SKILL_BRANCHES = [
@@ -212,56 +212,56 @@ const SKILLS = [
      入口の「基礎スピード」は1スキルをLv.1〜5で ×1.01 → ×1.02 → … → ×1.05 と段階上昇 */
   skillNode("base-speed", "base", "s1", "基礎スピード", "gauge", 1, [], "基礎スピードがレベルごとに ×1.01／×1.02／×1.03／×1.04／×1.05 になる"),
   skillNode("base-xp-1", "base", "s2", "基礎回路の整流", "circuit", 1, ["base-speed"], "基礎XP +0.2% / Lv（最大+1%）／速度 ×1.008/Lv"),
-  skillNode("base-speed-plus-1", "base", "s3", "推進コイル微調整", "coil", 1, ["base-xp-1"], "基礎スピード ×1.015 / Lv（最大×1.08）"),
-  skillNode("base-daily-plus", "base", "s4", "デイリー拡張端子", "list", 2, ["base-speed-plus-1"], "ユニーク：デイリーが1日3つ→4つに増える／速度 ×1.19", true),
-  skillNode("base-speed-plus-2", "base", "s5", "推進コイル増幅", "coil", 1, ["base-daily-plus"], "基礎スピード ×1.033 / Lv（最大×1.18）"),
-  skillNode("base-side-xp-3", "base", "s6", "高効率変換器", "chip", 1, ["base-speed-plus-2"], "基礎XP +0.4% / Lv（最大+2%）／速度 ×1.044/Lv"),
-  skillNode("base-side-speed", "base", "s7", "予備スラスター", "ship", 1, ["base-side-xp-3"], "基礎スピード ×1.055 / Lv（最大×1.31）"),
-  skillNode("base-unique-xp", "base", "s8", "経験値増幅コア", "spark", 2, ["base-side-speed"], "ユニーク：すべてのXP +3%／速度 ×1.64", true),
-  skillNode("base-speed-final", "base", "s9", "最終推進コイル", "core", 1, ["base-unique-xp"], "基礎スピード ×1.081 / Lv（最大×1.48）"),
-  skillNode("base-complete", "base", "s10", "基礎性能・完全回路", "core", 3, ["base-speed-final"], "ユニーク：基礎スピード ×1.99（基礎系の到達点）", true),
+  skillNode("base-speed-plus-1", "base", "s3", "推進コイル微調整", "coil", 1, ["base-xp-1"], "基礎スピード ×1.014 / Lv（最大×1.07）"),
+  skillNode("base-daily-plus", "base", "s4", "デイリー拡張端子", "list", 2, ["base-speed-plus-1"], "ユニーク：デイリーが1日3つ→4つに増える／速度 ×1.18", true),
+  skillNode("base-speed-plus-2", "base", "s5", "推進コイル増幅", "coil", 1, ["base-daily-plus"], "基礎スピード ×1.031 / Lv（最大×1.16）"),
+  skillNode("base-side-xp-3", "base", "s6", "高効率変換器", "chip", 1, ["base-speed-plus-2"], "基礎XP +0.4% / Lv（最大+2%）／速度 ×1.041/Lv"),
+  skillNode("base-side-speed", "base", "s7", "予備スラスター", "ship", 1, ["base-side-xp-3"], "基礎スピード ×1.051 / Lv（最大×1.29）"),
+  skillNode("base-unique-xp", "base", "s8", "経験値増幅コア", "spark", 2, ["base-side-speed"], "ユニーク：すべてのXP +3%／速度 ×1.58", true),
+  skillNode("base-speed-final", "base", "s9", "最終推進コイル", "core", 1, ["base-unique-xp"], "基礎スピード ×1.076 / Lv（最大×1.44）"),
+  skillNode("base-complete", "base", "s10", "基礎性能・完全回路", "core", 3, ["base-speed-final"], "ユニーク：基礎スピード ×1.90（基礎系の到達点）", true),
   skillNode("base-side-xp-1", "base", "a1", "補助電源", "bolt", 1, ["base-speed"], "基礎XP +0.2% / Lv（最大+1%）／速度 ×1.008/Lv"),
-  skillNode("base-arrival", "base", "a2", "到達信号増幅器", "flag", 2, ["base-side-xp-1"], "ユニーク：目的地に到達するたび +10 XP／速度 ×1.12", true),
-  skillNode("base-side-xp-2", "base", "b1", "電圧安定化", "wave", 1, ["base-daily-plus"], "基礎XP +0.2% / Lv（最大+1%）／速度 ×1.033/Lv"),
-  skillNode("base-xp-resonance", "base", "b2", "基礎XP共鳴", "spark", 2, ["base-side-xp-2"], "ユニーク：基礎XP +2%／速度 ×1.38", true),
-  skillNode("base-aux-speed", "base", "c1", "補助推進回路", "satellite", 1, ["base-unique-xp"], "基礎スピード ×1.081 / Lv（最大×1.48）"),
-  skillNode("base-unique-xp-2", "base", "c2", "経験値増幅コアII", "spark", 3, ["base-aux-speed"], "ユニーク：すべてのXP +3%／速度 ×1.99", true),
+  skillNode("base-arrival", "base", "a2", "到達信号増幅器", "flag", 2, ["base-side-xp-1"], "ユニーク：目的地に到達するたび +10 XP／速度 ×1.11", true),
+  skillNode("base-side-xp-2", "base", "b1", "電圧安定化", "wave", 1, ["base-daily-plus"], "基礎XP +0.2% / Lv（最大+1%）／速度 ×1.031/Lv"),
+  skillNode("base-xp-resonance", "base", "b2", "基礎XP共鳴", "spark", 2, ["base-side-xp-2"], "ユニーク：基礎XP +2%／速度 ×1.35", true),
+  skillNode("base-aux-speed", "base", "c1", "補助推進回路", "satellite", 1, ["base-unique-xp"], "基礎スピード ×1.076 / Lv（最大×1.44）"),
+  skillNode("base-unique-xp-2", "base", "c2", "経験値増幅コアII", "spark", 3, ["base-aux-speed"], "ユニーク：すべてのXP +3%／速度 ×1.90", true),
 
   /* ===== セッションブースト（繰り返しで速度も伸びる） ===== */
   skillNode("ses-repeat-1", "session", "s1", "リピート回路 I", "repeat", 1, [], "その日の2回目以降のセッションは集中XP +0.6% / Lv（最大+3%）／速度 ×1.002/Lv"),
-  skillNode("ses-cycle-1", "session", "s2", "サイクル同期 I", "timer", 1, ["ses-repeat-1"], "完了サイクルごとに集中XP +0.2% / Lv（最大+1%/サイクル、上限+5%）／速度 ×1.006/Lv"),
-  skillNode("ses-flat-1", "session", "s3", "記録ボーナス端子", "chip", 1, ["ses-cycle-1"], "セッション記録時の基礎XP +0.2 / Lv（最大+1）／速度 ×1.011/Lv"),
-  skillNode("ses-daily-xp", "session", "s4", "デイリー信号増幅", "flag", 2, ["ses-flat-1"], "ユニーク：デイリーXP +5%／速度 ×1.13", true),
-  skillNode("ses-repeat-2", "session", "s5", "リピート回路 II", "repeat", 1, ["ses-daily-xp"], "2回目以降のセッションの集中XP さらに +0.6% / Lv（合計最大+6%）／速度 ×1.023/Lv"),
-  skillNode("ses-cycle-2", "session", "s6", "サイクル同期 II", "timer", 1, ["ses-repeat-2"], "完了サイクルごとの集中XP さらに +0.2% / Lv（合計最大+2%/サイクル、上限+10%）／速度 ×1.031/Lv"),
-  skillNode("ses-repeat-dist", "session", "s7", "反復推進", "ship", 1, ["ses-cycle-2"], "2回目以降のセッションは、その集中分の距離 +6% / Lv（最大+30%）／速度 ×1.039/Lv"),
-  skillNode("ses-third", "session", "s8", "トリプルセッション", "layers", 2, ["ses-repeat-dist"], "ユニーク：その日の3回目以降のセッションは集中XP +5%／速度 ×1.42", true),
-  skillNode("ses-repeat-3", "session", "s9", "リピート回路 III", "repeat", 1, ["ses-third"], "2回目以降のセッションの集中XP さらに +0.8% / Lv（合計最大+10%）／速度 ×1.057/Lv"),
-  skillNode("ses-final", "session", "s10", "無限反復エンジン", "infinity", 3, ["ses-repeat-3"], "ユニーク：2回目以降は集中XP さらに+5%（合計+15%）、距離もさらに+20%（合計+50%）／速度 ×1.63", true),
-  skillNode("ses-first", "session", "a1", "起動ブースト", "bolt", 1, ["ses-cycle-1"], "その日最初のセッションは集中XP +0.6% / Lv（最大+3%）／速度 ×1.011/Lv"),
-  skillNode("ses-tags", "session", "a2", "タグ共鳴", "tag", 2, ["ses-first"], "ユニーク：その日に2種類以上のタグで勉強するとXP +5%／速度 ×1.13", true),
-  skillNode("ses-cycle-dist", "session", "b1", "サイクル推進", "spiral", 1, ["ses-repeat-2"], "完了サイクルごとに、そのセッションの距離 +2% / Lv（最大+10%/サイクル、上限+30%）／速度 ×1.031/Lv"),
-  skillNode("ses-weekend", "session", "b2", "週末航行モード", "ufo", 2, ["ses-cycle-dist"], "ユニーク：土日のXP +5%／速度 ×1.33", true),
-  skillNode("ses-flat-2", "session", "c1", "記録ボーナス増設", "chip", 1, ["ses-third"], "セッション記録時の基礎XP さらに +0.2 / Lv（合計最大+2）／速度 ×1.057/Lv"),
-  skillNode("ses-daily-plus", "session", "c2", "デイリー二重拡張", "list", 3, ["ses-flat-2"], "ユニーク：デイリーがさらに1つ増える（最大5つ）／速度 ×1.63", true),
+  skillNode("ses-cycle-1", "session", "s2", "サイクル同期 I", "timer", 1, ["ses-repeat-1"], "完了サイクルごとに集中XP +0.2% / Lv（最大+1%/サイクル、上限+5%）／速度 ×1.005/Lv"),
+  skillNode("ses-flat-1", "session", "s3", "記録ボーナス端子", "chip", 1, ["ses-cycle-1"], "セッション記録時の基礎XP +0.2 / Lv（最大+1）／速度 ×1.010/Lv"),
+  skillNode("ses-daily-xp", "session", "s4", "デイリー信号増幅", "flag", 2, ["ses-flat-1"], "ユニーク：デイリーXP +5%／速度 ×1.12", true),
+  skillNode("ses-repeat-2", "session", "s5", "リピート回路 II", "repeat", 1, ["ses-daily-xp"], "2回目以降のセッションの集中XP さらに +0.6% / Lv（合計最大+6%）／速度 ×1.022/Lv"),
+  skillNode("ses-cycle-2", "session", "s6", "サイクル同期 II", "timer", 1, ["ses-repeat-2"], "完了サイクルごとの集中XP さらに +0.2% / Lv（合計最大+2%/サイクル、上限+10%）／速度 ×1.029/Lv"),
+  skillNode("ses-repeat-dist", "session", "s7", "反復推進", "ship", 1, ["ses-cycle-2"], "2回目以降のセッションは、その集中分の距離 +6% / Lv（最大+30%）／速度 ×1.036/Lv"),
+  skillNode("ses-third", "session", "s8", "トリプルセッション", "layers", 2, ["ses-repeat-dist"], "ユニーク：その日の3回目以降のセッションは集中XP +5%／速度 ×1.39", true),
+  skillNode("ses-repeat-3", "session", "s9", "リピート回路 III", "repeat", 1, ["ses-third"], "2回目以降のセッションの集中XP さらに +0.8% / Lv（合計最大+10%）／速度 ×1.053/Lv"),
+  skillNode("ses-final", "session", "s10", "無限反復エンジン", "infinity", 3, ["ses-repeat-3"], "ユニーク：2回目以降は集中XP さらに+5%（合計+15%）、距離もさらに+20%（合計+50%）／速度 ×1.58", true),
+  skillNode("ses-first", "session", "a1", "起動ブースト", "bolt", 1, ["ses-cycle-1"], "その日最初のセッションは集中XP +0.6% / Lv（最大+3%）／速度 ×1.010/Lv"),
+  skillNode("ses-tags", "session", "a2", "タグ共鳴", "tag", 2, ["ses-first"], "ユニーク：その日に2種類以上のタグで勉強するとXP +5%／速度 ×1.12", true),
+  skillNode("ses-cycle-dist", "session", "b1", "サイクル推進", "spiral", 1, ["ses-repeat-2"], "完了サイクルごとに、そのセッションの距離 +2% / Lv（最大+10%/サイクル、上限+30%）／速度 ×1.029/Lv"),
+  skillNode("ses-weekend", "session", "b2", "週末航行モード", "ufo", 2, ["ses-cycle-dist"], "ユニーク：土日のXP +5%／速度 ×1.31", true),
+  skillNode("ses-flat-2", "session", "c1", "記録ボーナス増設", "chip", 1, ["ses-third"], "セッション記録時の基礎XP さらに +0.2 / Lv（合計最大+2）／速度 ×1.053/Lv"),
+  skillNode("ses-daily-plus", "session", "c2", "デイリー二重拡張", "list", 3, ["ses-flat-2"], "ユニーク：デイリーがさらに1つ増える（最大5つ）／速度 ×1.58", true),
 
   /* ===== 連続時間ブースト（継続で速度も伸びる） ===== */
   skillNode("con-streak-1", "continuity", "s1", "継続回路 I", "flame", 1, [], "連続ボーナス倍率 +0.002 / Lv（最大+0.01）／速度 ×1.002/Lv"),
-  skillNode("con-long-25", "continuity", "s2", "25分集中ブースト", "hourglass", 1, ["con-streak-1"], "25分以上のセッションは集中XP +0.6% / Lv（最大+3%）／速度 ×1.006/Lv"),
-  skillNode("con-streak-2", "continuity", "s3", "継続回路 II", "flame", 1, ["con-long-25"], "連続ボーナス倍率 さらに +0.002 / Lv（合計最大+0.02）／速度 ×1.011/Lv"),
-  skillNode("con-streak-cap", "continuity", "s4", "上限拡張端子", "chart", 2, ["con-streak-2"], "ユニーク：連続ボーナス倍率の上限 ×2.00→×2.05／速度 ×1.13", true),
-  skillNode("con-long-50", "continuity", "s5", "50分集中ブースト", "hourglass", 1, ["con-streak-cap"], "50分以上のセッションは集中XP さらに +1% / Lv（最大+5%）／速度 ×1.023/Lv"),
-  skillNode("con-streak-dist", "continuity", "s6", "継続推進", "ship", 1, ["con-long-50"], "3日以上連続している日の勉強は距離 +10% / Lv（最大+50%）／速度 ×1.031/Lv"),
-  skillNode("con-long-90", "continuity", "s7", "90分集中ブースト", "scope", 1, ["con-streak-dist"], "90分以上のセッションは集中XP さらに +1.4% / Lv（最大+7%）／速度 ×1.039/Lv"),
-  skillNode("con-unique-xp", "continuity", "s8", "経験値共鳴コア", "spark", 2, ["con-long-90"], "ユニーク：すべてのXP +3%／速度 ×1.42", true),
-  skillNode("con-streak-3", "continuity", "s9", "継続回路 III", "flame", 1, ["con-unique-xp"], "連続ボーナス倍率 さらに +0.004 / Lv（合計最大+0.04）／速度 ×1.057/Lv"),
-  skillNode("con-final", "continuity", "s10", "不滅の航跡回路", "infinity", 3, ["con-streak-3"], "ユニーク：連続ボーナスの上乗せ分が1.1倍になる／速度 ×1.63", true),
-  skillNode("con-dawn", "continuity", "a1", "暁と黄昏", "horizon", 1, ["con-long-25"], "朝9時前・夜21時以降のXP +1% / Lv（最大+5%）／速度 ×1.011/Lv"),
-  skillNode("con-daily-xp", "continuity", "a2", "デイリー継続増幅", "flag", 2, ["con-dawn"], "ユニーク：デイリーXP +5%／速度 ×1.13", true),
-  skillNode("con-side-streak", "continuity", "b1", "補助継続回路", "circuit", 1, ["con-long-50"], "連続ボーナス倍率 さらに +0.002 / Lv（合計最大+0.05）／速度 ×1.031/Lv"),
-  skillNode("con-arrival", "continuity", "b2", "到達記念回路", "planet", 2, ["con-side-streak"], "ユニーク：目的地に到達するたび +10 XP／速度 ×1.33", true),
-  skillNode("con-long-25-plus", "continuity", "c1", "集中持続コンデンサ", "coil", 1, ["con-unique-xp"], "25分以上のセッションの集中XP さらに +0.4% / Lv（合計最大+5%）／速度 ×1.057/Lv"),
-  skillNode("con-weekly", "continuity", "c2", "週間継続ボーナス", "calendar", 3, ["con-long-25-plus"], "ユニーク：7日以上連続している間はXP +5%／速度 ×1.63", true),
+  skillNode("con-long-25", "continuity", "s2", "25分集中ブースト", "hourglass", 1, ["con-streak-1"], "25分以上のセッションは集中XP +0.6% / Lv（最大+3%）／速度 ×1.005/Lv"),
+  skillNode("con-streak-2", "continuity", "s3", "継続回路 II", "flame", 1, ["con-long-25"], "連続ボーナス倍率 さらに +0.002 / Lv（合計最大+0.02）／速度 ×1.010/Lv"),
+  skillNode("con-streak-cap", "continuity", "s4", "上限拡張端子", "chart", 2, ["con-streak-2"], "ユニーク：連続ボーナス倍率の上限 ×2.00→×2.05／速度 ×1.12", true),
+  skillNode("con-long-50", "continuity", "s5", "50分集中ブースト", "hourglass", 1, ["con-streak-cap"], "50分以上のセッションは集中XP さらに +1% / Lv（最大+5%）／速度 ×1.022/Lv"),
+  skillNode("con-streak-dist", "continuity", "s6", "継続推進", "ship", 1, ["con-long-50"], "3日以上連続している日の勉強は距離 +10% / Lv（最大+50%）／速度 ×1.029/Lv"),
+  skillNode("con-long-90", "continuity", "s7", "90分集中ブースト", "scope", 1, ["con-streak-dist"], "90分以上のセッションは集中XP さらに +1.4% / Lv（最大+7%）／速度 ×1.036/Lv"),
+  skillNode("con-unique-xp", "continuity", "s8", "経験値共鳴コア", "spark", 2, ["con-long-90"], "ユニーク：すべてのXP +3%／速度 ×1.39", true),
+  skillNode("con-streak-3", "continuity", "s9", "継続回路 III", "flame", 1, ["con-unique-xp"], "連続ボーナス倍率 さらに +0.004 / Lv（合計最大+0.04）／速度 ×1.053/Lv"),
+  skillNode("con-final", "continuity", "s10", "不滅の航跡回路", "infinity", 3, ["con-streak-3"], "ユニーク：連続ボーナスの上乗せ分が1.1倍になる／速度 ×1.58", true),
+  skillNode("con-dawn", "continuity", "a1", "暁と黄昏", "horizon", 1, ["con-long-25"], "朝9時前・夜21時以降のXP +1% / Lv（最大+5%）／速度 ×1.010/Lv"),
+  skillNode("con-daily-xp", "continuity", "a2", "デイリー継続増幅", "flag", 2, ["con-dawn"], "ユニーク：デイリーXP +5%／速度 ×1.12", true),
+  skillNode("con-side-streak", "continuity", "b1", "補助継続回路", "circuit", 1, ["con-long-50"], "連続ボーナス倍率 さらに +0.002 / Lv（合計最大+0.05）／速度 ×1.029/Lv"),
+  skillNode("con-arrival", "continuity", "b2", "到達記念回路", "planet", 2, ["con-side-streak"], "ユニーク：目的地に到達するたび +10 XP／速度 ×1.31", true),
+  skillNode("con-long-25-plus", "continuity", "c1", "集中持続コンデンサ", "coil", 1, ["con-unique-xp"], "25分以上のセッションの集中XP さらに +0.4% / Lv（合計最大+5%）／速度 ×1.053/Lv"),
+  skillNode("con-weekly", "continuity", "c2", "週間継続ボーナス", "calendar", 3, ["con-long-25-plus"], "ユニーク：7日以上連続している間はXP +5%／速度 ×1.58", true),
 ];
 const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 // 前提条件: 基礎スキルはLv.5まで上げ切らないと次へ進めない。ユニークはLv.1で完了。
@@ -270,26 +270,26 @@ for (const skill of SKILLS) {
 }
 /* 速度倍率テーブル: 各ノードを最大まで上げたときの基礎スピード乗算係数。
    基礎スキルはレベル比例（係数^(Lv/5)）、ユニークは取得で一括。
-   入口の「基礎スピード」（×1.01〜×1.05）と合わせて全取得で約×40,000。
+   入口の「基礎スピード」（×1.01〜×1.05）と合わせて全取得で約×20,000。
    配分は基礎系40%・セッション系30%・連続系30%（対数比）で、深いノードほど大きい。 */
 const SPEED_FACTORS = {
-  "base-xp-1": 1.0418, "base-speed-plus-1": 1.0782, "base-daily-plus": 1.1900,
-  "base-speed-plus-2": 1.1759, "base-side-xp-3": 1.2374, "base-side-speed": 1.3079,
-  "base-unique-xp": 1.6355, "base-speed-final": 1.4790, "base-complete": 1.988774,
-  "base-side-xp-1": 1.0418, "base-arrival": 1.1196, "base-side-xp-2": 1.1759,
-  "base-xp-resonance": 1.3765, "base-aux-speed": 1.4790, "base-unique-xp-2": 1.9888,
-  "ses-repeat-1": 1.0103, "ses-cycle-1": 1.0295, "ses-flat-1": 1.0549,
-  "ses-daily-xp": 1.1313, "ses-repeat-2": 1.1218, "ses-cycle-2": 1.1630,
-  "ses-repeat-dist": 1.2097, "ses-third": 1.4174, "ses-repeat-3": 1.3198,
-  "ses-final": 1.6282, "ses-first": 1.0549, "ses-tags": 1.1313,
-  "ses-cycle-dist": 1.1630, "ses-weekend": 1.3304, "ses-flat-2": 1.3198,
-  "ses-daily-plus": 1.6282,
-  "con-streak-1": 1.0103, "con-long-25": 1.0295, "con-streak-2": 1.0549,
-  "con-streak-cap": 1.1313, "con-long-50": 1.1218, "con-streak-dist": 1.1630,
-  "con-long-90": 1.2097, "con-unique-xp": 1.4174, "con-streak-3": 1.3198,
-  "con-final": 1.6282, "con-dawn": 1.0549, "con-daily-xp": 1.1313,
-  "con-side-streak": 1.1630, "con-arrival": 1.3304, "con-long-25-plus": 1.3198,
-  "con-weekly": 1.6282,
+  "base-xp-1": 1.0390, "base-speed-plus-1": 1.0729, "base-daily-plus": 1.1765,
+  "base-speed-plus-2": 1.1635, "base-side-xp-3": 1.2202, "base-side-speed": 1.2851,
+  "base-unique-xp": 1.5835, "base-speed-final": 1.4414, "base-complete": 1.900563,
+  "base-side-xp-1": 1.0390, "base-arrival": 1.1113, "base-side-xp-2": 1.1635,
+  "base-xp-resonance": 1.3479, "base-aux-speed": 1.4414, "base-unique-xp-2": 1.9010,
+  "ses-repeat-1": 1.0096, "ses-cycle-1": 1.0275, "ses-flat-1": 1.0512,
+  "ses-daily-xp": 1.1221, "ses-repeat-2": 1.1133, "ses-cycle-2": 1.1516,
+  "ses-repeat-dist": 1.1946, "ses-third": 1.3853, "ses-repeat-3": 1.2960,
+  "ses-final": 1.5769, "ses-first": 1.0512, "ses-tags": 1.1221,
+  "ses-cycle-dist": 1.1516, "ses-weekend": 1.3057, "ses-flat-2": 1.2960,
+  "ses-daily-plus": 1.5769,
+  "con-streak-1": 1.0096, "con-long-25": 1.0275, "con-streak-2": 1.0512,
+  "con-streak-cap": 1.1221, "con-long-50": 1.1133, "con-streak-dist": 1.1516,
+  "con-long-90": 1.1946, "con-unique-xp": 1.3853, "con-streak-3": 1.2960,
+  "con-final": 1.5769, "con-dawn": 1.0512, "con-daily-xp": 1.1221,
+  "con-side-streak": 1.1516, "con-arrival": 1.3057, "con-long-25-plus": 1.2960,
+  "con-weekly": 1.5769,
 };
 
 /* 自作のシンプルなHUD風SVGアイコン（絵文字は使わない） */
@@ -397,7 +397,7 @@ function skillEffects() {
   const u = (id) => (skillRank(id) > 0 ? 1 : 0); // ユニーク（最大Lv.1）
   const n = (id) => skillRank(id) / 5; // 基礎スキル（最大Lv.5、効果はレベル比例）
   // 基礎スピード: 入口はLv.1〜5で ×1.01〜×1.05、その先は各ノードの係数を乗算し
-  // 指数的に伸びる（全取得で約×40,000）
+  // 指数的に伸びる（全取得で約×20,000）
   let baseSpeed = 1 + 0.01 * skillRank("base-speed");
   for (const skill of SKILLS) {
     const factor = SPEED_FACTORS[skill.id];
@@ -441,7 +441,7 @@ function skillEffects() {
 function distanceMultiplier() { return skillEffects().distanceMult; }
 
 /* ---------- 星間航路：距離システム ----------
-   基本は勉強1分 = 1km。スキルで基礎スピードが指数的に上がり（全取得で約×40,000）、
+   基本は勉強1分 = 1km。スキルで基礎スピードが指数的に上がり（全取得で約×20,000）、
    セッション／連続時間ブーストの条件ボーナスが基礎スピード込みの距離に割合で加わる。
    目的地までの距離は実距離のままで、全スキル取得＋継続勉強で海王星へ到達できる。 */
 const START_PLACE = { id: "earth", name: "地球", km: 0, realKm: 0, color: "#3a7bd5", color2: "#7db3e8", desc: "出発地点", area: "宇宙" };
@@ -537,7 +537,7 @@ function loadBgThemeImages() {
   if (bgThemeImagesRequested || window.BG_THEME_IMAGES) return;
   bgThemeImagesRequested = true;
   const script = document.createElement("script");
-  script.src = "bg-themes.js?v=31";
+  script.src = "bg-themes.js?v=32";
   script.onload = () => {
     if (window.UI_TEXTURES) {
       document.body.style.setProperty("--panel-texture", `url("${window.UI_TEXTURES.panel}")`);
