@@ -3582,3 +3582,25 @@ button.skill-perf-boost .skill-perf-sub { color: var(--caution); }
   .git-row.side { padding-left: 62px; }
   .git-row-name { font-size: .82rem; }
 }
+
+/* デイリーはレベルヘッダパネルの横に配置 */
+.daily-header-btn {
+  display: flex; align-items: center; gap: 8px;
+  align-self: stretch; padding: 10px 16px;
+  background: var(--panel-2); border: 1px solid var(--border-strong);
+  border-radius: 2px; color: var(--text); cursor: pointer;
+  font-family: var(--font-mono); font-size: .9rem; letter-spacing: .14em;
+  white-space: nowrap;
+}
+.daily-header-btn:hover { border-color: var(--caution); }
+.daily-header-btn .icon { width: 16px; height: 16px; color: var(--caution); flex: none; }
+.daily-header-btn .daily-count { padding: 1px 7px; font-size: .82rem; }
+/* タイマーの上下余白 */
+.timer-ring-wrap { margin: 32px auto 36px; }
+
+.header-panels { display: flex; gap: 10px; align-items: stretch; margin-left: auto; }
+@media (max-width: 720px) {
+  .header-panels { width: 100%; margin-left: 0; }
+  .header-panels .player-card { flex: 1; min-width: 0; }
+  .daily-header-btn { padding: 10px 12px; }
+}

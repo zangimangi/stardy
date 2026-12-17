@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stardy">
-  <link rel="stylesheet" href="style.css?v=52">
+  <link rel="stylesheet" href="style.css?v=53">
 </head>
 <body>
   <div id="windowTarget" class="window-target" aria-hidden="true"></div>
@@ -21,6 +21,7 @@
       <div>
         <h1>Stardy</h1>
       </div>
+      <div class="header-panels">
       <button type="button" id="playerCardBtn" class="player-card" aria-haspopup="dialog" aria-label="プレイヤー情報。押すとスキルツリーが開きます">
         <span class="player-top">
           <span id="levelLabel" class="level-pill">Lv.1</span>
@@ -32,6 +33,12 @@
         </span>
         <span id="xpLabel" class="xp-label">0 / 20 XP</span>
       </button>
+      <button type="button" id="dailyOpenBtn" class="daily-header-btn" aria-haspopup="dialog">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/></svg>
+        <span>デイリー</span>
+        <span id="dailyCount" class="daily-count">0/3</span>
+      </button>
+      </div>
     </header>
 
 
@@ -52,11 +59,6 @@
 
     <!-- タイマー -->
     <section id="panel-timer" class="panel timer-panel" data-panel="timer">
-      <button type="button" id="dailyOpenBtn" class="daily-edge-tab" aria-haspopup="dialog">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/></svg>
-        <span>デイリー</span>
-        <span id="dailyCount" class="daily-count">0/3</span>
-      </button>
       <aside class="timer-route" aria-label="累計距離と進行路">
         <div id="progressSummary" class="progress-summary"></div>
         <div id="progressRoute" class="progress-route" role="img" aria-label="星間航路。現在地と次の目標とその先の惑星を表示"></div>
@@ -260,6 +262,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=52"></script>
+  <script src="app.js?v=53"></script>
 </body>
 </html>
