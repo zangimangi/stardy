@@ -54,7 +54,6 @@ body {
   flex-wrap: wrap;
 }
 .topbar h1 { margin: 0; font-size: 1.55rem; letter-spacing: 0.02em; }
-.subtitle { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
 
 .player-card {
   background: var(--surface);
@@ -208,7 +207,6 @@ input[type="number"], input[type="text"] {
 .btn.danger { color: var(--danger); border-color: var(--danger); background: transparent; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-.today-box { margin-top: 20px; border-top: 1px dashed var(--border); padding-top: 4px; }
 .today-summary { font-weight: 700; margin-bottom: 8px; }
 .record-list { list-style: none; margin: 0; padding: 0; }
 .record-list li {
@@ -373,7 +371,6 @@ input[type="color"] {
 .data-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .file-btn { cursor: pointer; }
 
-.footer { text-align: center; color: var(--muted); font-size: 0.82rem; margin-top: 18px; }
 .toast {
   position: fixed;
   left: 50%;
@@ -559,43 +556,9 @@ input[type="color"] {
 .badge-line .recent-badge .badge-icon { width: 24px; height: 24px; margin: 0; }
 .badge-line .recent-badge .badge-icon svg { width: 14px; height: 14px; }
 
-/* ---------- 宇宙の旅：惑星テーマ（アクセントカラーより優先） ---------- */
-[data-planet="earth"]   { --bg:#eef4ee; --surface:#fbfef9; --surface-2:#e2eee4; --border:#c8dcc9; --primary:#2e6da8; --primary-text:#ffffff; --accent:#57b06a; --accent-text:#0f2c18; --ring-track:#d5e6d8; }
-[data-planet="venus"]   { --bg:#faf3e0; --surface:#fffaf0; --surface-2:#f3e8c8; --border:#e4d3a3; --primary:#a8741a; --primary-text:#ffffff; --accent:#d9a441; --accent-text:#3a2a05; --ring-track:#ecdcb2; }
-[data-planet="mars"]    { --bg:#f9ece6; --surface:#fff8f4; --surface-2:#f2ddd2; --border:#e2c2b2; --primary:#a03d24; --primary-text:#ffffff; --accent:#e08a63; --accent-text:#3d1508; --ring-track:#ecd2c4; }
-[data-planet="mercury"] { --bg:#f1efec; --surface:#fcfbfa; --surface-2:#e6e1db; --border:#d2c9bf; --primary:#6e6257; --primary-text:#ffffff; --accent:#b3a696; --accent-text:#2c2620; --ring-track:#ddd5cb; }
-[data-planet="sun"]     { --bg:#fff3df; --surface:#fffaf0; --surface-2:#ffe7c2; --border:#f2cf96; --primary:#c25e04; --primary-text:#ffffff; --accent:#ffc93a; --accent-text:#3d2703; --ring-track:#f6ddae; }
-[data-planet="jupiter"] { --bg:#f7f0e6; --surface:#fdfaf4; --surface-2:#efe3d0; --border:#ddc9a8; --primary:#8f6238; --primary-text:#ffffff; --accent:#d9ae7e; --accent-text:#33220f; --ring-track:#e8d8bc; }
-[data-planet="saturn"]  { --bg:#f8f4e3; --surface:#fdfbf2; --surface-2:#efe8cc; --border:#ddd09e; --primary:#8a742a; --primary-text:#ffffff; --accent:#d9c26a; --accent-text:#332a08; --ring-track:#eae0b8; }
-[data-planet="uranus"]  { --bg:#e8f5f4; --surface:#f7fcfb; --surface-2:#d6ecea; --border:#b2d8d5; --primary:#2a7f7c; --primary-text:#ffffff; --accent:#5fb8b5; --accent-text:#0b2e2c; --ring-track:#c8e4e1; }
-[data-planet="neptune"] { --bg:#e9edfb; --surface:#f8faff; --surface-2:#d9e1f6; --border:#b6c4ea; --primary:#2c469e; --primary-text:#ffffff; --accent:#7d9bf0; --accent-text:#0e1c45; --ring-track:#ccd7f2; }
-[data-theme="dark"][data-planet="earth"]   { --bg:#0e1d2b; --surface:#16293a; --surface-2:#1e3649; --border:#2c4d63; --primary:#6db3e8; --primary-text:#0a1c2b; --accent:#57b06a; --accent-text:#0f2c18; --ring-track:#24435a; }
-[data-theme="dark"][data-planet="venus"]   { --bg:#241b08; --surface:#33270e; --surface-2:#423314; --border:#5c4718; --primary:#e8bc5e; --primary-text:#2c2005; --accent:#d9a441; --accent-text:#2c2005; --ring-track:#4a3a16; }
-[data-theme="dark"][data-planet="mars"]    { --bg:#260f08; --surface:#371a10; --surface-2:#472316; --border:#63321f; --primary:#e88a63; --primary-text:#2e1206; --accent:#e08a63; --accent-text:#2e1206; --ring-track:#552b1a; }
-[data-theme="dark"][data-planet="mercury"] { --bg:#1c1a18; --surface:#2a2724; --surface-2:#38332e; --border:#4d463f; --primary:#c9beb2; --primary-text:#26211c; --accent:#b3a696; --accent-text:#26211c; --ring-track:#423c35; }
-[data-theme="dark"][data-planet="sun"]     { --bg:#2b1803; --surface:#3d2206; --surface-2:#4f2c08; --border:#6e3f0c; --primary:#ffb03a; --primary-text:#331c02; --accent:#ffc93a; --accent-text:#331c02; --ring-track:#5c360a; }
-[data-theme="dark"][data-planet="jupiter"] { --bg:#241809; --surface:#33230f; --surface-2:#423013; --border:#5c431c; --primary:#e0b98a; --primary-text:#2c1c08; --accent:#d9ae7e; --accent-text:#2c1c08; --ring-track:#4a3717; }
-[data-theme="dark"][data-planet="saturn"]  { --bg:#221d0a; --surface:#302a12; --surface-2:#3f3817; --border:#574d20; --primary:#e6d28a; --primary-text:#2b2408; --accent:#d9c26a; --accent-text:#2b2408; --ring-track:#4a421c; }
-[data-theme="dark"][data-planet="uranus"]  { --bg:#07201f; --surface:#0f302e; --surface-2:#16403d; --border:#215652; --primary:#7fd4d0; --primary-text:#06201e; --accent:#5fb8b5; --accent-text:#06201e; --ring-track:#1a4a46; }
-[data-theme="dark"][data-planet="neptune"] { --bg:#0a1230; --surface:#131e45; --surface-2:#1b2a5c; --border:#2c3f80; --primary:#93b0f5; --primary-text:#0a1638; --accent:#7d9bf0; --accent-text:#0a1638; --ring-track:#24356e; }
+/* 航路テーマの色は app.js が --primary / --accent を現在地の色に設定する */
 body { transition: background-color .6s ease, color .6s ease; }
 
-/* ---------- 宇宙の旅パネル ---------- */
-.space-box { margin-top: 22px; border-top: 1px solid var(--border); padding-top: 14px; }
-.space-box h3 { margin: 0 0 10px; }
-.space-head { display: flex; gap: 16px; align-items: center; }
-.space-orb {
-  width: 72px; height: 72px; border-radius: 50%; flex: none;
-  box-shadow: inset -12px -10px 24px rgba(0,0,0,.28), 0 4px 16px rgba(0,0,0,.18);
-}
-.space-current { font-weight: 800; font-size: 1.12rem; }
-.space-distance { font-weight: 700; color: var(--primary); }
-.space-bar { height: 12px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: 14px 0 6px; }
-.space-fill {
-  height: 100%; width: 0%; border-radius: 999px;
-  background: linear-gradient(90deg, var(--primary), var(--accent));
-  transition: width .5s ease;
-}
 .planet-list { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; gap: 6px; }
 .planet-list li {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
@@ -644,8 +607,8 @@ body { transition: background-color .6s ease, color .6s ease; }
 .legend-dot.locked { background: #9a9a9a; filter: grayscale(1); }
 
 /* ---------- 近未来HUD UI（宇宙船コックピット風） ----------
-   惑星テーマの --primary / --accent をネオン色として使い、
-   到達惑星ごとに発光色が変わる。背景・パネルは常に暗い宇宙空間。 */
+   航路テーマの --primary / --accent をネオン色として使い、
+   到達した目的地ごとに発光色が変わる。背景・パネルは常に暗い宇宙空間。 */
 :root, [data-theme="dark"], [data-planet] {
   --bg: #05071c;
   --surface: rgba(16, 22, 48, 0.66);
@@ -687,7 +650,6 @@ body::before {
   letter-spacing: .14em; text-transform: uppercase;
   text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 55%, transparent);
 }
-.subtitle { letter-spacing: .18em; font-size: .8rem; }
 .panel, .player-card, .tabs, .modal-card {
   background: var(--surface);
   backdrop-filter: blur(14px) saturate(1.3);
@@ -765,4 +727,3 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: var(--hud-
   box-shadow: var(--hud-glow); border-radius: 6px; letter-spacing: .04em;
 }
 .space-orb { box-shadow: inset -12px -10px 24px rgba(0,0,0,.35), 0 0 26px color-mix(in srgb, var(--accent) 55%, transparent); }
-.footer { color: var(--muted); letter-spacing: .14em; }

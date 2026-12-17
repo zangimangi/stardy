@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>スタディクエスト | 勉強管理アプリ</title>
+  <title>星間スタディ航路 | 勉強管理アプリ</title>
   <meta name="description" content="ポモドーロタイマーと学習記録、デイリーで勉強を続けるためのアプリ">
   <meta name="theme-color" content="#05071c">
   <link rel="manifest" href="manifest.webmanifest">
@@ -11,15 +11,14 @@
   <link rel="apple-touch-icon" href="icon.svg">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="スタディクエスト">
-  <link rel="stylesheet" href="style.css?v=5">
+  <meta name="apple-mobile-web-app-title" content="星間スタディ航路">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <main class="wrap">
     <header class="topbar">
       <div>
-        <h1>スタディクエスト</h1>
-        <p class="subtitle">勉強1分＝1m、地球から惑星を巡る宇宙の旅</p>
+        <h1>星間スタディ航路</h1>
       </div>
       <div class="player-card" aria-label="プレイヤー情報">
         <div class="player-top">
@@ -61,9 +60,6 @@
       </button>
       <h2>ポモドーロタイマー</h2>
 
-      <div class="field-label">勉強タグ</div>
-      <div id="tagChips" class="tag-chips" role="radiogroup" aria-label="勉強タグ"></div>
-
       <div class="timer-settings">
         <label>集中
           <input id="focusMin" type="number" min="1" max="300" step="1" value="25"> 分
@@ -89,30 +85,6 @@
         <button type="button" id="startPauseBtn" class="btn primary">スタート</button>
         <button type="button" id="finishBtn" class="btn accent" disabled>終了して記録</button>
         <button type="button" id="resetBtn" class="btn ghost">リセット</button>
-      </div>
-      <p class="note">集中と休憩は自動で切り替わります。記録されるのは「終了して記録」を押したときだけです（途中で終了しても、その時点までの集中時間が記録されます）。</p>
-
-      <div class="space-box">
-        <h3>宇宙の旅（地球からの距離）</h3>
-        <div class="space-head">
-          <div id="spaceOrb" class="space-orb" aria-hidden="true"></div>
-          <div>
-            <div id="spaceCurrent" class="space-current">現在地：地球</div>
-            <div id="spaceDistance" class="space-distance"></div>
-            <div id="spaceNext" class="note"></div>
-          </div>
-        </div>
-        <div class="space-bar" role="progressbar" aria-label="次の惑星までの進捗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="spaceBarWrap">
-          <div id="spaceBar" class="space-fill"></div>
-        </div>
-        <ul id="planetList" class="planet-list"></ul>
-        <p class="note">勉強1分で1m進みます。到達距離は、地球からの実際の平均距離の比率をもとに、遊べる縮尺に調整しています（実距離も併記）。惑星に到達するとアプリのテーマがその惑星の色に変わります。</p>
-      </div>
-
-      <div class="today-box">
-        <h3>今日の記録</h3>
-        <div id="todaySummary" class="today-summary">まだ記録がありません</div>
-        <ul id="todayRecords" class="record-list"></ul>
       </div>
     </section>
 
@@ -145,9 +117,9 @@
 
     <!-- 進捗（宇宙の旅） -->
     <section id="panel-progress" class="panel hidden" data-panel="progress">
-      <h2>進捗 — 宇宙の旅</h2>
+      <h2>進捗 — 星間航路</h2>
       <div id="progressSummary" class="progress-summary"></div>
-      <div id="spaceMap" class="space-map" role="img" aria-label="地球から各惑星・太陽までの旅路マップ"></div>
+      <div id="spaceMap" class="space-map" role="img" aria-label="東京から日本・世界・宇宙へ進む航路マップ"></div>
       <div class="space-legend">
         <span><i class="legend-dot reached"></i>到達済み</span>
         <span><i class="legend-dot next"></i>次の目的地</span>
@@ -157,7 +129,7 @@
       <ul id="progressPlanetList" class="planet-list"></ul>
       <h3>バッジコレクション <span id="badgeCount" class="badge-count"></span></h3>
       <div id="badgeGrid" class="badge-grid"></div>
-      <p class="note">勉強1分で1m進みます。マップ上の位置は到達距離の対数スケールで配置しているため、遠くの惑星ほど間隔が圧縮されています。惑星に到達するとテーマがその惑星の色に変わります。</p>
+      <p class="note">勉強1分で1km進みます。東京を出発して日本の都市、世界の都市・国を巡り、やがて宇宙へ。距離は実距離（直線距離・平均距離の概数）です。マップ上の位置は対数スケールで、遠い目的地ほど間隔が圧縮されています。目的地に到達するとテーマがその土地・天体の色に変わります。</p>
     </section>
 
     <!-- 設定 -->
@@ -183,9 +155,9 @@
         <input id="soundToggle" type="checkbox" checked>
       </label>
 
-      <h3>惑星テーマ（宇宙の旅）</h3>
+      <h3>航路テーマ（現在地の色）</h3>
       <div id="planetThemeList" class="accent-list"></div>
-      <p class="note">「自動（現在地）」では到達した惑星のテーマが自動で適用されます。到達済みの惑星は個別に選ぶこともできます。惑星テーマはアクセントカラーより優先されます。「使わない」を選ぶと従来のテーマに戻ります。</p>
+      <p class="note">「自動（現在地）」では到達した目的地のテーマが自動で適用されます。到達済みの目的地は個別に選ぶこともできます。航路テーマはアクセントカラーより優先されます。「使わない」を選ぶと従来のテーマに戻ります。</p>
 
       <h3>アクセントカラー（レベル特典）</h3>
       <div id="accentList" class="accent-list"></div>
@@ -234,6 +206,29 @@
     </div>
 
 
+
+    <!-- 終了して記録: タグ選択 -->
+    <div id="tagModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tagModalTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="tagModalTitle">記録する</h2>
+          <button type="button" id="tagModalCloseBtn" class="modal-close" aria-label="閉じる">✕</button>
+        </div>
+        <p id="tagModalSummary" class="note"></p>
+        <div class="field-label">勉強タグ（任意）</div>
+        <div id="tagModalChips" class="tag-chips" role="radiogroup" aria-label="勉強タグ"></div>
+        <form id="tagModalForm" class="tag-form">
+          <input id="tagModalNewName" type="text" maxlength="30" placeholder="新しいタグ名">
+          <input id="tagModalNewColor" type="color" value="#4f7cff" aria-label="タグの色">
+          <button type="submit" class="btn">タグ追加</button>
+        </form>
+        <div class="timer-actions">
+          <button type="button" id="tagModalRecordBtn" class="btn accent">この内容で記録</button>
+          <button type="button" id="tagModalCancelBtn" class="btn ghost">キャンセル</button>
+        </div>
+      </div>
+    </div>
+
     <!-- レベルアップお祝い -->
     <div id="celebrationModal" class="modal-overlay celebration-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="celebrationTitle">
       <div class="modal-card celebration-card">
@@ -243,12 +238,10 @@
         <button type="button" id="celebrationCloseBtn" class="btn accent">やった！</button>
       </div>
     </div>
-
-    <footer class="footer">スタディクエスト — データは端末内にのみ保存されます</footer>
   </main>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
