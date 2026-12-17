@@ -878,3 +878,9 @@ body::after {
 .reticle path { fill: none; stroke: rgba(255,215,106,.9); stroke-width: 2; stroke-linecap: round; filter: drop-shadow(0 0 5px rgba(255,201,58,.7)); }
 .celebration-art { width: 76px; height: 76px; filter: drop-shadow(0 0 14px rgba(46,230,255,.55)); }
 .celebration-emoji { display: flex; justify-content: center; }
+.sp-badge.zero {
+  background: rgba(24,34,72,.65); color: var(--muted);
+  border: 1px solid rgba(130,160,255,.4); box-shadow: none;
+}
+.celebration-sp { font-weight: 700; }
+.celebration-sp strong { color: #ffc93a; text-shadow: 0 0 10px rgba(255,201,58,.6); }

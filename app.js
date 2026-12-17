@@ -793,6 +793,7 @@ function showCelebration() {
   document.getElementById("celebrationTitle").textContent = `レベルアップ！ Lv.${toLevel}`;
   document.getElementById("celebrationBody").innerHTML =
     `<p>称号「${esc(titleForLevel(toLevel))}」</p>` +
+    `<p class="celebration-sp">所有スキルポイント：<strong>${availableSp()} SP</strong></p>` +
     (items.length
       ? `<ul>${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`
       : `<p class="note">この調子で続けましょう！</p>`);
@@ -836,7 +837,7 @@ function renderGame() {
   const sp = availableSp();
   const spBadge = document.getElementById("spBadge");
   spBadge.textContent = `SP ${sp}`;
-  spBadge.classList.toggle("hidden", sp <= 0);
+  spBadge.classList.toggle("zero", sp <= 0); // 所有SPは常時表示、未使用があるときだけ強調
   document.getElementById("xpBar").style.width = `${pct}%`;
   document.getElementById("xpBarWrap").setAttribute("aria-valuenow", String(Math.round(info.inLevel)));
   document.getElementById("xpLabel").textContent =
