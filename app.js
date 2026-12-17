@@ -24,6 +24,8 @@ function defaultState() {
       xp: 0,
       xpScheme: 2, // 2 = 60XPで1レベル固定
       skills: {}, // {skillId: rank}
+      skillTreeVersion: 2, // 2 = 回路型スキルツリー（3枝・48ノード）
+      skillRefundNotice: false, // 旧ツリーのSP返還を知らせる表示
       maxLevel: 1, // 到達した最高レベル（称号・SP総数の基準）
       maxDistanceKm: null, // 到達判定済みの最大距離(km)。初回/移行時は現在値で初期化しお祝いは出さない
     },
@@ -74,6 +76,19 @@ function loadState() {
     if (!result.game.skills || typeof result.game.skills !== "object" || Array.isArray(result.game.skills)) {
       result.game.skills = {};
     }
+    // スキルツリー刷新の移行: 旧ツリー（航行/集中/継続・ユニーク18ノード）で使ったSPは
+    // 全額返還して未振り分けに戻す。レベル・XP・記録・タグは保持する。
+    // 距離も新倍率で計算し直すため、到達判定済み最大距離は現在値で初期化し直す。
+    if (!parsed.game || parsed.game.skillTreeVersion !== 2) {
+      if (Object.keys(result.game.skills).length > 0) {
+        result.game.skills = {};
+        result.game.skillRefundNotice = true;
+        result.game.maxDistanceKm = null;
+      }
+      result.game.skillTreeVersion = 2;
+      migrationApplied = true;
+    }
+    result.game.skillRefundNotice = !!result.game.skillRefundNotice;
     // 注意: デフォルト値とマージ済みのため、旧データ判定は元のJSON側の値で行う
     if (!parsed.game || parsed.game.xpScheme !== 2) {
       const oldXp = Math.max(0, Number(result.game.xp) || 0);
@@ -168,54 +183,77 @@ const TITLES = [
 ];
 const ALL_CLEAR_BONUS_XP = 20;
 
-/* ---------- スキルツリー ----------
-   レベルアップごとにSPを1獲得。3系統・全18ノード。
-   効果は skillEffects() に集約し、XP付与と距離計算の両方に実際に反映する。 */
+/* ---------- スキルツリー（回路型・3枝48ノード） ----------
+   レベルアップごとにSPを1獲得。中央コアから3本の回路が放射状に広がる。
+   目的は星への到達ではなく、勉強時間を伸ばし繰り返すこと。
+   上がり幅は控えめ〜中程度に抑え、距離倍率は全取得でも実効×1.21程度、
+   XP倍率は連続ボーナス込みでも×2.5で頭打ちにする。
+   効果は skillEffects() に集約し、XP付与・距離計算・デイリー数に実際に反映する。 */
 const SKILL_BRANCHES = [
-  { id: "nav", name: "航行系", icon: "ship", desc: "1時間に進む距離を強化" },
-  { id: "focus", name: "集中系", icon: "target", desc: "経験値の入りを強化" },
-  { id: "unique", name: "継続・ユニーク系", icon: "star", desc: "連続ボーナスと条件ボーナス" },
+  { id: "base", name: "基礎性能上昇", icon: "gauge", color: "#2ee6ff", desc: "基礎スピードと基礎XPを少しずつ底上げ" },
+  { id: "session", name: "セッションブースト", icon: "repeat", color: "#b7a8ff", desc: "繰り返し記録するほど効く" },
+  { id: "continuity", name: "連続時間ブースト", icon: "flame", color: "#2fe6a8", desc: "長く・続けて勉強するほど効く" },
 ];
+/* slot: s1〜s10=本線、a1/a2・b1/b2・c1/c2=支線。座標は skillNodePos() で決める */
+function skillNode(id, branch, slot, name, icon, cost, requires, desc, unique) {
+  return { id, branch, slot, name, icon, cost, requires: requires.map((r) => ({ id: r, rank: 1 })),
+    desc, unique: !!unique, maxRank: 1 };
+}
 const SKILLS = [
-  // 航行系: 距離倍率（基本 勉強1分=1km、1時間=60km）
-  { id: "nav-ion", branch: "nav", name: "イオン推進", icon: "satellite", maxRank: 3, cost: 1, requires: [],
-    desc: "距離倍率 +10% / ランク（1時間で進む距離が増える）" },
-  { id: "nav-warp", branch: "nav", name: "ワープ航法", icon: "spiral", maxRank: 2, cost: 2, requires: [{ id: "nav-ion", rank: 2 }],
-    desc: "距離倍率 +25% / ランク" },
-  { id: "nav-arrival", branch: "nav", name: "到達ボーナス", icon: "flag", maxRank: 3, cost: 1, requires: [{ id: "nav-ion", rank: 1 }],
-    desc: "目的地に到達するたび +30 XP / ランク" },
-  { id: "nav-sling", branch: "nav", name: "重力スリング", icon: "planet", maxRank: 2, cost: 2, requires: [{ id: "nav-warp", rank: 1 }],
-    desc: "距離倍率 +40% / ランク" },
-  { id: "nav-light", branch: "nav", name: "亜光速ドライブ", icon: "comet", maxRank: 1, cost: 3, requires: [{ id: "nav-sling", rank: 1 }, { id: "nav-arrival", rank: 2 }],
-    desc: "距離倍率 +75%" },
-  { id: "nav-jump", branch: "nav", name: "星間跳躍", icon: "galaxy", maxRank: 1, cost: 3, requires: [{ id: "nav-light", rank: 1 }],
-    desc: "距離倍率 +100%（最終強化）" },
-  // 集中系: XP強化
-  { id: "foc-circuit", branch: "focus", name: "集中回路", icon: "circuit", maxRank: 3, cost: 1, requires: [],
-    desc: "集中XP +10% / ランク" },
-  { id: "foc-long", branch: "focus", name: "長時間集中", icon: "hourglass", maxRank: 3, cost: 1, requires: [{ id: "foc-circuit", rank: 1 }],
-    desc: "25分以上のセッションは集中XP +15% / ランク" },
-  { id: "foc-daily", branch: "focus", name: "デイリー強化", icon: "list", maxRank: 3, cost: 1, requires: [{ id: "foc-circuit", rank: 2 }],
-    desc: "デイリーXP +20% / ランク" },
-  { id: "foc-cycle", branch: "focus", name: "ポモドーロ熟練", icon: "timer", maxRank: 2, cost: 2, requires: [{ id: "foc-long", rank: 2 }],
-    desc: "完了サイクルごとに集中XP +5%（最大+30%）/ ランク" },
-  { id: "foc-deep", branch: "focus", name: "深宇宙集中", icon: "scope", maxRank: 2, cost: 2, requires: [{ id: "foc-daily", rank: 2 }, { id: "foc-cycle", rank: 1 }],
-    desc: "集中XP +25% / ランク" },
-  { id: "foc-awaken", branch: "focus", name: "覚醒", icon: "spark", maxRank: 1, cost: 3, requires: [{ id: "foc-deep", rank: 1 }],
-    desc: "すべてのXP +50%（最終強化）" },
-  // 継続・ユニーク系
-  { id: "con-boost", branch: "unique", name: "継続ブースター", icon: "flame", maxRank: 3, cost: 1, requires: [],
-    desc: "連続ボーナス倍率 +0.05 / ランク" },
-  { id: "con-cap", branch: "unique", name: "上限突破", icon: "chart", maxRank: 2, cost: 2, requires: [{ id: "con-boost", rank: 2 }],
-    desc: "連続ボーナス倍率の上限 +0.25 / ランク（基本上限×2.00）" },
-  { id: "con-tags", branch: "unique", name: "タグ多様性", icon: "tag", maxRank: 2, cost: 1, requires: [{ id: "con-boost", rank: 1 }],
-    desc: "その日に2種類以上のタグで勉強するとXP +10% / ランク" },
-  { id: "con-weekend", branch: "unique", name: "週末航行", icon: "ufo", maxRank: 2, cost: 1, requires: [{ id: "con-tags", rank: 1 }],
-    desc: "土日のXP +20% / ランク" },
-  { id: "con-dawn", branch: "unique", name: "暁と黄昏", icon: "horizon", maxRank: 2, cost: 2, requires: [{ id: "con-tags", rank: 2 }],
-    desc: "朝9時前・夜21時以降のXP +20% / ランク" },
-  { id: "con-eternal", branch: "unique", name: "不滅の航跡", icon: "infinity", maxRank: 1, cost: 3, requires: [{ id: "con-cap", rank: 1 }, { id: "con-dawn", rank: 1 }],
-    desc: "連続ボーナスの上乗せ分が1.5倍になる（最終強化）" },
+  /* ===== 基礎性能上昇（上がり幅は控えめ） =====
+     入口は基礎スピード ×1.01 → ×1.02 → … → ×1.05 の5段階（乗算で積み上がらない） */
+  skillNode("base-speed-1", "base", "s1", "基礎スピード I", "gauge", 1, [], "基礎スピードが ×1.01 になる（1時間で60.6km）"),
+  skillNode("base-speed-2", "base", "s2", "基礎スピード II", "gauge", 1, ["base-speed-1"], "基礎スピードが ×1.02 になる（1時間で61.2km）"),
+  skillNode("base-speed-3", "base", "s3", "基礎スピード III", "gauge", 1, ["base-speed-2"], "基礎スピードが ×1.03 になる（1時間で61.8km）"),
+  skillNode("base-speed-4", "base", "s4", "基礎スピード IV", "gauge", 1, ["base-speed-3"], "基礎スピードが ×1.04 になる（1時間で62.4km）"),
+  skillNode("base-speed-5", "base", "s5", "基礎スピード V", "gauge", 1, ["base-speed-4"], "基礎スピードが ×1.05 になる（1時間で63km）"),
+  skillNode("base-xp-1", "base", "s6", "基礎回路の整流", "circuit", 1, ["base-speed-5"], "基礎XP +1%（集中・デイリー共通）"),
+  skillNode("base-speed-plus-1", "base", "s7", "推進コイル微調整", "coil", 2, ["base-xp-1"], "基礎スピード +0.01（×1.06〜）"),
+  skillNode("base-daily-plus", "base", "s8", "デイリー拡張端子", "list", 2, ["base-speed-plus-1"], "ユニーク：デイリーが1日3つ→4つに増える", true),
+  skillNode("base-speed-plus-2", "base", "s9", "推進コイル増幅", "coil", 2, ["base-daily-plus"], "基礎スピード +0.02"),
+  skillNode("base-speed-final", "base", "s10", "基礎性能・完全回路", "core", 3, ["base-speed-plus-2"], "ユニーク：基礎スピード +0.04（基礎系の到達点）", true),
+  skillNode("base-side-xp-1", "base", "a1", "補助電源", "bolt", 1, ["base-speed-2"], "基礎XP +1%"),
+  skillNode("base-arrival", "base", "a2", "到達信号増幅器", "flag", 2, ["base-side-xp-1"], "ユニーク：目的地に到達するたび +10 XP", true),
+  skillNode("base-side-xp-2", "base", "b1", "電圧安定化", "wave", 1, ["base-speed-5"], "基礎XP +1%"),
+  skillNode("base-side-speed", "base", "b2", "予備スラスター", "ship", 2, ["base-side-xp-2"], "ユニーク：基礎スピード +0.01", true),
+  skillNode("base-side-xp-3", "base", "c1", "高効率変換器", "chip", 2, ["base-daily-plus"], "基礎XP +2%"),
+  skillNode("base-unique-xp", "base", "c2", "経験値増幅コア", "spark", 3, ["base-side-xp-3"], "ユニーク：すべてのXP +3%", true),
+
+  /* ===== セッションブースト（上がり幅は中程度） ===== */
+  skillNode("ses-repeat-1", "session", "s1", "リピート回路 I", "repeat", 1, [], "その日の2回目以降のセッションは集中XP +3%"),
+  skillNode("ses-cycle-1", "session", "s2", "サイクル同期 I", "timer", 1, ["ses-repeat-1"], "完了サイクルごとに集中XP +1%（上限+5%）"),
+  skillNode("ses-flat-1", "session", "s3", "記録ボーナス端子", "chip", 1, ["ses-cycle-1"], "セッションを記録するたび基礎XP +1"),
+  skillNode("ses-daily-xp", "session", "s4", "デイリー信号増幅", "flag", 1, ["ses-flat-1"], "ユニーク：デイリーXP +5%", true),
+  skillNode("ses-repeat-2", "session", "s5", "リピート回路 II", "repeat", 1, ["ses-daily-xp"], "2回目以降のセッションの集中XP さらに +3%（合計+6%）"),
+  skillNode("ses-cycle-2", "session", "s6", "サイクル同期 II", "timer", 2, ["ses-repeat-2"], "完了サイクルごとの集中XP さらに +1%（合計+2%/サイクル、上限+10%）"),
+  skillNode("ses-repeat-dist", "session", "s7", "反復推進", "ship", 2, ["ses-cycle-2"], "2回目以降のセッションは、その集中分の距離 +2%"),
+  skillNode("ses-third", "session", "s8", "トリプルセッション", "layers", 2, ["ses-repeat-dist"], "ユニーク：その日の3回目以降のセッションは集中XP +5%", true),
+  skillNode("ses-repeat-3", "session", "s9", "リピート回路 III", "repeat", 2, ["ses-third"], "2回目以降のセッションの集中XP さらに +4%（合計+10%）"),
+  skillNode("ses-final", "session", "s10", "無限反復エンジン", "infinity", 3, ["ses-repeat-3"], "ユニーク：2回目以降は集中XP さらに+5%（合計+15%）、距離もさらに+3%（合計+5%）", true),
+  skillNode("ses-first", "session", "a1", "起動ブースト", "bolt", 1, ["ses-cycle-1"], "その日最初のセッションは集中XP +3%"),
+  skillNode("ses-tags", "session", "a2", "タグ共鳴", "tag", 2, ["ses-first"], "ユニーク：その日に2種類以上のタグで勉強するとXP +5%", true),
+  skillNode("ses-cycle-dist", "session", "b1", "サイクル推進", "spiral", 1, ["ses-repeat-2"], "完了サイクルごとに、そのセッションの距離 +1%（上限+3%）"),
+  skillNode("ses-weekend", "session", "b2", "週末航行モード", "ufo", 2, ["ses-cycle-dist"], "ユニーク：土日のXP +5%", true),
+  skillNode("ses-flat-2", "session", "c1", "記録ボーナス増設", "chip", 2, ["ses-third"], "セッション記録時の基礎XP さらに +1（合計+2）"),
+  skillNode("ses-daily-plus", "session", "c2", "デイリー二重拡張", "list", 3, ["ses-flat-2"], "ユニーク：デイリーがさらに1つ増える（最大5つ）", true),
+
+  /* ===== 連続時間ブースト（上がり幅は中程度） ===== */
+  skillNode("con-streak-1", "continuity", "s1", "継続回路 I", "flame", 1, [], "連続ボーナス倍率 +0.01"),
+  skillNode("con-long-25", "continuity", "s2", "25分集中ブースト", "hourglass", 1, ["con-streak-1"], "25分以上のセッションは集中XP +3%"),
+  skillNode("con-streak-2", "continuity", "s3", "継続回路 II", "flame", 1, ["con-long-25"], "連続ボーナス倍率 さらに +0.01（合計+0.02）"),
+  skillNode("con-streak-cap", "continuity", "s4", "上限拡張端子", "chart", 1, ["con-streak-2"], "ユニーク：連続ボーナス倍率の上限 ×2.00→×2.05", true),
+  skillNode("con-long-50", "continuity", "s5", "50分集中ブースト", "hourglass", 1, ["con-streak-cap"], "50分以上のセッションは集中XP さらに +5%"),
+  skillNode("con-streak-dist", "continuity", "s6", "継続推進", "ship", 2, ["con-long-50"], "3日以上連続している日の勉強は距離 +2%"),
+  skillNode("con-long-90", "continuity", "s7", "90分集中ブースト", "scope", 2, ["con-streak-dist"], "90分以上のセッションは集中XP さらに +7%"),
+  skillNode("con-unique-xp", "continuity", "s8", "経験値共鳴コア", "spark", 2, ["con-long-90"], "ユニーク：すべてのXP +3%", true),
+  skillNode("con-streak-3", "continuity", "s9", "継続回路 III", "flame", 2, ["con-unique-xp"], "連続ボーナス倍率 さらに +0.02（合計+0.04）"),
+  skillNode("con-final", "continuity", "s10", "不滅の航跡回路", "infinity", 3, ["con-streak-3"], "ユニーク：連続ボーナスの上乗せ分が1.1倍になる", true),
+  skillNode("con-dawn", "continuity", "a1", "暁と黄昏", "horizon", 1, ["con-long-25"], "朝9時前・夜21時以降のXP +5%"),
+  skillNode("con-daily-xp", "continuity", "a2", "デイリー継続増幅", "flag", 2, ["con-dawn"], "ユニーク：デイリーXP +5%", true),
+  skillNode("con-side-streak", "continuity", "b1", "補助継続回路", "circuit", 1, ["con-long-50"], "連続ボーナス倍率 さらに +0.01（合計+0.05）"),
+  skillNode("con-arrival", "continuity", "b2", "到達記念回路", "planet", 2, ["con-side-streak"], "ユニーク：目的地に到達するたび +10 XP", true),
+  skillNode("con-long-25-plus", "continuity", "c1", "集中持続コンデンサ", "coil", 2, ["con-unique-xp"], "25分以上のセッションの集中XP さらに +2%（合計+5%）"),
+  skillNode("con-weekly", "continuity", "c2", "週間継続ボーナス", "calendar", 3, ["con-long-25-plus"], "ユニーク：7日以上連続している間はXP +5%", true),
 ];
 const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 
@@ -242,6 +280,15 @@ const SKILL_ICON_PATHS = {
   ufo: '<ellipse cx="12" cy="14" rx="10" ry="3.4"/><path d="M7 12a5 4.5 0 0 1 10 0"/><path d="M7 19l-1 2M12 20v2M17 19l1 2"/>',
   horizon: '<path d="M3 19h18"/><path d="M6 19a6 6 0 0 1 12 0"/><path d="M12 6V3M5 9 3.5 7M19 9l1.5-2"/>',
   infinity: '<path d="M7 8a4 4 0 1 0 0 8c5 0 5-8 10-8a4 4 0 1 1 0 8c-5 0-5-8-10-8Z"/>',
+  gauge: '<path d="M4 19a9 9 0 1 1 16 0"/><path d="M12 15l4.5-6"/><circle cx="12" cy="15" r="1.6"/>',
+  coil: '<path d="M3 12h3l2-6 3 12 3-12 3 12 2-6h2"/>',
+  bolt: '<path d="M13 2 4 14h6l-1 8 9-12h-6Z"/>',
+  wave: '<path d="M2 12c3-6 6-6 9 0s6 6 9 0"/><path d="M2 18c3-6 6-6 9 0s6 6 9 0" opacity=".55"/>',
+  chip: '<rect x="7" y="7" width="10" height="10" rx="1.5"/><rect x="10.5" y="10.5" width="3" height="3"/><path d="M9 7V3M15 7V3M9 21v-4M15 21v-4M7 9H3M7 15H3M21 9h-4M21 15h-4"/>',
+  core: '<circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.5" stroke-dasharray="3 3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>',
+  repeat: '<path d="M17 3l3 3-3 3"/><path d="M20 6H8a4 4 0 0 0-4 4v1"/><path d="M7 21l-3-3 3-3"/><path d="M4 18h12a4 4 0 0 0 4-4v-1"/>',
+  layers: '<path d="M12 3 22 8l-10 5L2 8Z"/><path d="M2 13l10 5 10-5"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7 15h3M14 15h3"/>',
 };
 function skillIconSvg(code) {
   return `<svg class="hud-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SKILL_ICON_PATHS[code] || SKILL_ICON_PATHS.star}</svg>`;
@@ -266,6 +313,37 @@ function celebrationArtSvg(kind) {
     ? `<svg viewBox="0 0 80 80" class="celebration-art" aria-hidden="true"><circle cx="40" cy="40" r="17" fill="none" stroke="#2ee6ff" stroke-width="2.5"/><ellipse cx="40" cy="40" rx="34" ry="11" fill="none" stroke="#ffd76a" stroke-width="2.5" transform="rotate(-16 40 40)"/><circle cx="34" cy="34" r="4" fill="#aef4ff"/></svg>`
     : `<svg viewBox="0 0 80 80" class="celebration-art" aria-hidden="true"><path d="M40 6l5 22 22-8-15 18 18 12-23 1 6 22-13-18-13 18 6-22-23-1 18-12-15-18 22 8Z" fill="none" stroke="#ffd76a" stroke-width="2.5" stroke-linejoin="round"/><circle cx="40" cy="40" r="5" fill="#2ee6ff"/></svg>`;
 }
+
+/* 回路基板レイアウト: 中央コア (700,500) から3枝が放射状に広がる。
+   本線は直角に折れながら外へ進み、支線は本線の節から横へ伸びる。 */
+const CIRCUIT_W = 1600;
+const CIRCUIT_H = 1240;
+const CIRCUIT_CORE = { x: 800, y: 640 };
+const BRANCH_DIR = {
+  base: { dx: 0, dy: -1 },
+  session: { dx: -0.866, dy: 0.5 },
+  continuity: { dx: 0.866, dy: 0.5 },
+};
+function skillNodePos(skill) {
+  const { dx, dy } = BRANCH_DIR[skill.branch];
+  const px = -dy, py = dx; // 進行方向に対する垂直ベクトル
+  const spineOffset = [0, -36, 36, -36, 36, -36, 36, -36, 36, 0];
+  const at = (dist, off) => ({
+    x: Math.round(CIRCUIT_CORE.x + dx * dist + px * off),
+    y: Math.round(CIRCUIT_CORE.y + dy * dist + py * off),
+  });
+  const slot = skill.slot;
+  if (slot[0] === "s") {
+    const i = Number(slot.slice(1));
+    return at(88 + (i - 1) * 52, spineOffset[i - 1]);
+  }
+  // 支線: a は s2、b は s5、c は s8 の節から横へ
+  const anchor = { a: 2, b: 5, c: 8 }[slot[0]];
+  const side = slot[0] === "b" ? 1 : -1;
+  const step = Number(slot.slice(1));
+  const anchorDist = 88 + (anchor - 1) * 52;
+  return at(anchorDist + (step - 1) * 66, spineOffset[anchor - 1] + side * (118 + (step - 1) * 30));
+}
 function skillRank(id) {
   const def = SKILL_BY_ID[id];
   if (!def) return 0;
@@ -281,30 +359,55 @@ function totalSp() {
 }
 function availableSp() { return Math.max(0, totalSp() - spentSp()); }
 function skillEffects() {
-  const r = (id) => skillRank(id);
+  const has = (id) => (skillRank(id) > 0 ? 1 : 0);
+  // 基礎スピード: 入口5段階は「その倍率になる」方式（乗算で積み上がらない）
+  let baseSpeed = 1;
+  if (has("base-speed-5")) baseSpeed = 1.05;
+  else if (has("base-speed-4")) baseSpeed = 1.04;
+  else if (has("base-speed-3")) baseSpeed = 1.03;
+  else if (has("base-speed-2")) baseSpeed = 1.02;
+  else if (has("base-speed-1")) baseSpeed = 1.01;
+  baseSpeed += 0.01 * has("base-speed-plus-1") + 0.02 * has("base-speed-plus-2")
+    + 0.04 * has("base-speed-final") + 0.01 * has("base-side-speed"); // 最大 ×1.13
   return {
-    distanceMult: 1
-      + 0.10 * r("nav-ion") + 0.25 * r("nav-warp") + 0.40 * r("nav-sling")
-      + 0.75 * r("nav-light") + 1.00 * r("nav-jump"),
-    arrivalBonusXp: 30 * r("nav-arrival"),
-    focusXpMult: 1 + 0.10 * r("foc-circuit") + 0.25 * r("foc-deep"),
-    longSessionBonus: 0.15 * r("foc-long"), // 25分以上で加算
-    dailyXpMult: 1 + 0.20 * r("foc-daily"),
-    cycleBonusPer: 0.05 * r("foc-cycle"), // 完了サイクルごと（上限+30%）
-    allXpMult: 1 + 0.50 * r("foc-awaken"),
-    streakAdd: 0.05 * r("con-boost"),
-    streakCap: 2.00 + 0.25 * r("con-cap"),
-    streakExcessFactor: r("con-eternal") ? 1.5 : 1,
-    tagDiversityBonus: 0.10 * r("con-tags"),
-    weekendBonus: 0.20 * r("con-weekend"),
-    dawnDuskBonus: 0.20 * r("con-dawn"),
+    baseSpeed,
+    distanceMult: baseSpeed,
+    // 条件付き距離ボーナス（そのセッションの集中分に対する割合）
+    repeatDistanceRate: 0.02 * has("ses-repeat-dist") + 0.03 * has("ses-final"), // 最大+5%
+    cycleDistanceRate: 0.01 * has("ses-cycle-dist"), // サイクルごと、上限+3%
+    streakDistanceRate: 0.02 * has("con-streak-dist"), // 3日以上連続の日
+    arrivalBonusXp: 10 * has("base-arrival") + 10 * has("con-arrival"),
+    baseXpMult: 1 + 0.01 * has("base-xp-1") + 0.01 * has("base-side-xp-1")
+      + 0.01 * has("base-side-xp-2") + 0.02 * has("base-side-xp-3"), // 最大+5%
+    allXpMult: 1 + 0.03 * has("base-unique-xp") + 0.03 * has("con-unique-xp"), // 最大+6%
+    dailyCount: 3 + has("base-daily-plus") + has("ses-daily-plus"), // 最大5つ
+    dailyXpMult: 1 + 0.05 * has("ses-daily-xp") + 0.05 * has("con-daily-xp"),
+    firstSessionBonus: 0.03 * has("ses-first"),
+    repeatXpBonus: 0.03 * has("ses-repeat-1") + 0.03 * has("ses-repeat-2")
+      + 0.04 * has("ses-repeat-3") + 0.05 * has("ses-final"), // 最大+15%
+    thirdPlusBonus: 0.05 * has("ses-third"),
+    cycleXpPer: 0.01 * has("ses-cycle-1") + 0.01 * has("ses-cycle-2"),
+    cycleXpCap: 0.05 * has("ses-cycle-1") + 0.05 * has("ses-cycle-2"),
+    flatXpPerSession: has("ses-flat-1") + has("ses-flat-2"),
+    long25Bonus: 0.03 * has("con-long-25") + 0.02 * has("con-long-25-plus"),
+    long50Bonus: 0.05 * has("con-long-50"),
+    long90Bonus: 0.07 * has("con-long-90"),
+    streakAdd: 0.01 * has("con-streak-1") + 0.01 * has("con-streak-2")
+      + 0.02 * has("con-streak-3") + 0.01 * has("con-side-streak"), // 最大+0.05
+    streakCap: 2.00 + 0.05 * has("con-streak-cap"),
+    streakExcessFactor: has("con-final") ? 1.1 : 1,
+    weeklyStreakBonus: 0.05 * has("con-weekly"),
+    tagDiversityBonus: 0.05 * has("ses-tags"),
+    weekendBonus: 0.05 * has("ses-weekend"),
+    dawnDuskBonus: 0.05 * has("con-dawn"),
   };
 }
 function distanceMultiplier() { return skillEffects().distanceMult; }
 
 /* ---------- 星間航路：距離システム ----------
-   基本は勉強1分 = 1km。航行系スキルで距離倍率が上がり、1時間に進む距離が増える。
-   距離 = 累計集中分 × 距離倍率（km）。目的地までの距離は実距離のまま。 */
+   基本は勉強1分 = 1km。基礎性能上昇で基礎スピードが少しずつ上がり（最大×1.13）、
+   セッション／連続時間ブーストの条件ボーナス距離が加わる（実効でも最大×1.21程度）。
+   目的地までの距離は実距離のままで、海王星は相当勉強しないと到達できない。 */
 const START_PLACE = { id: "earth", name: "地球", km: 0, realKm: 0, color: "#3a7bd5", color2: "#7db3e8", desc: "出発地点", area: "宇宙" };
 const DESTINATIONS = [
   { id: "iss",     name: "ISS",    km: 400,   realKm: 400,        color: "#9fd8e8", color2: "#e8f6ff", desc: "国際宇宙ステーション", area: "宇宙" },
@@ -324,7 +427,36 @@ function totalStudyMinutes() {
 function totalStudyMinutesExact() {
   return state.records.reduce((a, r) => a + (r.durationSec || 0), 0) / 60;
 }
-function distanceKm() { return totalStudyMinutesExact() * distanceMultiplier(); }
+/* 条件付き距離ボーナス: 記録履歴から決定的に計算する（スキル取得で即反映される）。
+   2回目以降のセッション／完了サイクル／3日以上連続の日、の集中分に割合を掛ける。 */
+function distanceBonusKm() {
+  const fx = skillEffects();
+  if (!fx.repeatDistanceRate && !fx.cycleDistanceRate && !fx.streakDistanceRate) return 0;
+  const byDate = new Map();
+  for (const r of state.records) {
+    if (!byDate.has(r.date)) byDate.set(r.date, []);
+    byDate.get(r.date).push(r);
+  }
+  const studyDates = new Set(byDate.keys());
+  const streakEndingOn = (dateStr) => {
+    let count = 0, cursor = dateStr;
+    while (studyDates.has(cursor)) { count += 1; cursor = addDays(cursor, -1); }
+    return count;
+  };
+  let bonus = 0;
+  for (const [dateStr, records] of byDate) {
+    const sorted = [...records].sort((a, b) => String(a.endedAt).localeCompare(String(b.endedAt)));
+    const streak = streakEndingOn(dateStr);
+    sorted.forEach((r, idx) => {
+      const minutes = (r.durationSec || 0) / 60;
+      if (idx >= 1) bonus += minutes * fx.repeatDistanceRate;
+      if (r.cycles) bonus += minutes * Math.min(0.03, fx.cycleDistanceRate * r.cycles);
+      if (streak >= 3) bonus += minutes * fx.streakDistanceRate;
+    });
+  }
+  return bonus;
+}
+function distanceKm() { return totalStudyMinutesExact() * distanceMultiplier() + distanceBonusKm(); }
 function remainingStudyMinutes(kmDiff) {
   return Math.max(0, Math.ceil(kmDiff / distanceMultiplier()));
 }
@@ -383,201 +515,74 @@ function showPlaceCelebration(place, count, bonusXp) {
     (bonusXp > 0 ? `<p class="note">到達ボーナス +${fmtXp(bonusXp)} XP</p>` : "");
   document.getElementById("celebrationModal").classList.remove("hidden");
 }
-function placeListHtml(dist, cur, reached, hideDistance) {
-  return DESTINATIONS.map((p) => {
-    const done = reached.some((r) => r.id === p.id);
-    const isCur = cur.id === p.id;
-    return `<li class="${done ? "reached" : ""} ${isCur ? "current" : ""}">
-      <span class="planet-dot" style="background:radial-gradient(circle at 32% 30%, ${p.color2}, ${p.color} 68%)"></span>
-      <span class="planet-name">${esc(p.name)}</span>
-      ${hideDistance ? "" : `<span class="planet-meta">地球から実距離 約${fmtKm(p.realKm)}（勉強 約${fmtNum(remainingStudyMinutes(p.km))}分で到達）</span>`}
-      <span class="planet-status">${isCur ? "現在地" : done ? "到達済み" : hideDistance ? "未到達" : `あと${fmtKm(p.km - dist)}（勉強 約${fmtNum(remainingStudyMinutes(p.km - dist))}分）`}</span>
-    </li>`;
-  }).join("");
+/* 進捗タブ：縦型ルート表示。
+   近い順に下から上へ並び、到達済み・現在地・次の目標だけを表示する。
+   それより先の目標は到達するまで伏せ、目標に到達するたびに次の目標が上に現れる。
+   星一覧リストは置かない。 */
+function routeOrbHtml(p, sizeClass) {
+  if (p.id === "iss") {
+    return `<span class="route-orb iss ${sizeClass}" aria-hidden="true">
+      <svg viewBox="-16 -8 32 16"><rect x="-15" y="-4" width="10" height="8" rx="1" class="iss-panel"/><rect x="5" y="-4" width="10" height="8" rx="1" class="iss-panel"/><rect x="-5" y="-2.6" width="10" height="5.2" rx="2.4" class="iss-body"/></svg>
+    </span>`;
+  }
+  return `<span class="route-orb ${sizeClass}${p.id === "saturn" ? " saturn" : ""}${p.id === "sun" ? " sun" : ""}"
+    style="background:radial-gradient(circle at 32% 30%, ${p.color2}, ${p.color} 62%, #0a0e2a 105%)" aria-hidden="true"></span>`;
 }
-
-/* 進捗タブ：太陽系ビジュアル（楕円軌道・遠近・球体グラデーションで立体的に表現）
-   配置は太陽系の図として見やすく手調整し、惑星・ラベルが重ならないようにしている。
-   到達順（実距離順）は目的地リスト側で示す。 */
-const SOLAR_LAYOUT = {
-  // id: [軌道rx, 角度deg, 半径]（太陽中心 380,240 / ry = rx*0.40）
-  mercury: [74, 200, 7],
-  venus: [110, 300, 11],
-  earth: [148, 145, 12],
-  mars: [188, 20, 9],
-  jupiter: [232, 190, 20],
-  saturn: [272, 340, 16],
-  uranus: [310, 130, 13],
-  neptune: [345, 35, 13],
-};
-function solarPos(id) {
-  const [rx, deg] = SOLAR_LAYOUT[id];
-  const rad = (deg * Math.PI) / 180;
-  return { x: 380 + rx * Math.cos(rad), y: 240 + rx * 0.40 * Math.sin(rad), rx };
-}
-let progressZoom = "in"; // "in"=現在地と次の目標のみ / "out"=太陽系全体
 function renderProgress() {
   const dist = distanceKm();
   const cur = currentPlace(dist);
   const next = nextPlace(dist);
   const reached = reachedPlaces();
   document.getElementById("progressSummary").innerHTML =
-    `<div class="progress-stat"><span class="progress-num">${fmtKm(dist)}</span><span class="progress-cap">地球からの距離（累計勉強 ${fmtNum(totalStudyMinutes())}分・速度 1時間で${fmtKm(60 * distanceMultiplier())}／倍率×${distanceMultiplier().toFixed(2)}）</span></div>` +
+    `<div class="progress-stat"><span class="progress-num">${fmtKm(dist)}</span><span class="progress-cap">地球からの距離（累計勉強 ${fmtNum(totalStudyMinutes())}分・基礎速度 1時間で${fmtKm(60 * distanceMultiplier())}／×${distanceMultiplier().toFixed(2)}）</span></div>` +
     `<div class="progress-stat"><span class="progress-num">${esc(cur.name)}</span><span class="progress-cap">現在地（${esc(cur.desc)}）</span></div>` +
-    `<div class="progress-stat"><span class="progress-num">${next ? `あと${fmtKm(next.km - dist)}` : "到達完了"}</span><span class="progress-cap">${next ? `次の目的地：${esc(next.name)}（勉強 約${fmtNum(remainingStudyMinutes(next.km - dist))}分）` : "全目的地到達"}</span></div>`;
-  const W = 760, H = 480, CX = 380, CY = 240;
-  const all = [START_PLACE, ...DESTINATIONS];
-  const byId = (id) => all.find((p) => p.id === id);
-  // 星空（奥行き: 小さく暗い星〜大きく明るい星）
-  let seed = 987654321;
-  const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
-  let stars = "";
-  for (let i = 0; i < 170; i += 1) {
-    const depth = rand();
-    stars += `<circle cx="${(rand() * W).toFixed(1)}" cy="${(rand() * H).toFixed(1)}" r="${(0.5 + depth * 1.5).toFixed(2)}" class="map-star${depth > 0.86 ? " twinkle" : ""}" opacity="${(0.25 + depth * 0.7).toFixed(2)}"${depth > 0.86 ? ` style="animation-delay:${(rand() * 3).toFixed(1)}s"` : ""}/>`;
-  }
-  // 楕円軌道（手前が明るく、奥が暗いグラデーションで奥行きを出す）
-  const orbits = Object.entries(SOLAR_LAYOUT).map(([id, [rx]]) => {
-    const p = byId(id);
-    const isNextOrbit = next && next.id === id;
-    return `<ellipse cx="${CX}" cy="${CY}" rx="${rx}" ry="${(rx * 0.40).toFixed(1)}" class="orbit${isNextOrbit ? " orbit-next" : ""}" stroke="url(#orbitGrad)"/>` +
-      (id === "earth" ? `<ellipse cx="${CX}" cy="${CY}" rx="${rx}" ry="${(rx * 0.40).toFixed(1)}" class="orbit-route"/>` : "");
-  }).join("");
-  // 天体の描画データ
-  const earthPos = solarPos("earth");
-  const bodies = [];
-  for (const [id, [, , r]] of Object.entries(SOLAR_LAYOUT)) {
-    const pos = solarPos(id);
-    const depthScale = 0.82 + ((pos.y - (CY - 140)) / 280) * 0.36; // 手前ほど大きく
-    bodies.push({ p: byId(id), x: pos.x, y: pos.y, r: r * depthScale });
-  }
-  bodies.push({ p: byId("moon"), x: earthPos.x - 30, y: earthPos.y - 24, r: 5.5, satellite: true });
-  bodies.push({ p: byId("iss"), x: earthPos.x + 27, y: earthPos.y - 19, r: 5, satellite: true });
-  bodies.push({ p: byId("sun"), x: CX, y: CY, r: 34 });
-  bodies.sort((a, b) => a.y - b.y); // 奥から描く
-  const labelFor = (b, done, isCur, isNext) => {
-    const p = b.p;
-    let lx = b.x, ly = b.y + b.r + 19, anchor = "middle";
-    if (p.id === "moon") { lx = b.x - 14; ly = b.y - 12; anchor = "end"; }
-    else if (p.id === "iss") { lx = b.x + 16; ly = b.y - 14; anchor = "start"; }
-    else if (p.id === "sun") { lx = b.x + 18; ly = b.y + b.r + 24; }
-    else if (p.id === "jupiter") { lx = b.x - b.r - 8; ly = b.y + 5; anchor = "end"; }
-    else if (p.id === "saturn") { ly = b.y - b.r - 16; }
-    else if (p.id === "neptune") { lx = b.x + 4; ly = b.y + b.r + 20; }
-    else if (p.id === "uranus") { ly = b.y + b.r + 20; }
-    else if (p.id === "mercury") { lx = b.x - 6; ly = b.y - b.r - 14; anchor = "end"; }
-    else if (p.id === "venus") { ly = b.y - b.r - 13; }
-    else if (p.id === "mars") { ly = b.y - b.r - 13; }
-    lx = Math.max(8, Math.min(W - 8, lx));
-    const showSub = isCur || isNext;
-    const sub = isCur ? (p.id === "earth" ? "現在地・出発地点" : "現在地") : "次の目的地";
-    const subY = ly < b.y ? ly - 16 : ly + 16;
-    return `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" class="map-label" text-anchor="${anchor}">${esc(p.name)}</text>` +
-      (showSub ? `<text x="${lx.toFixed(1)}" y="${subY.toFixed(1)}" class="map-sub" text-anchor="${anchor}">${esc(sub)}</text>` : "");
-  };
-  const bodySvg = bodies.map((b) => {
-    const p = b.p;
+    `<div class="progress-stat"><span class="progress-num">${next ? `あと${fmtKm(next.km - dist)}` : "到達完了"}</span><span class="progress-cap">${next ? `次の目標：${esc(next.name)}（勉強 約${fmtNum(remainingStudyMinutes(next.km - dist))}分）` : "全目的地到達"}</span></div>`;
+
+  // 表示するのは地球・到達済み・次の目標だけ（先の目標は伏せる）
+  const visible = [START_PLACE, ...DESTINATIONS.filter((p) => reached.some((r) => r.id === p.id))];
+  if (next) visible.push(next);
+  const ROW_H = 104;
+  const curIndex = visible.findIndex((p) => p.id === cur.id);
+  const span = next ? Math.max(1, next.km - cur.km) : 1;
+  const frac = next ? Math.min(1, Math.max(0, (dist - cur.km) / span)) : 0;
+  // 現在地マーカー（宇宙船）の縦位置: 現在地の行中心から次の目標へ向けて進む
+  const shipBottom = curIndex * ROW_H + ROW_H / 2 + (next ? frac * ROW_H : 0);
+  const fillHeight = curIndex * ROW_H + ROW_H / 2 + (next ? frac * ROW_H : 0);
+
+  const rows = [...visible].reverse().map((p) => {
     const done = p.id === "earth" || reached.some((r) => r.id === p.id);
     const isCur = cur.id === p.id;
     const isNext = next && next.id === p.id;
-    let art = "";
-    if (p.id === "iss") {
-      art = `<g class="iss-art" transform="translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})">
-        <rect x="-13" y="-3.5" width="9" height="7" rx="1" class="iss-panel"/>
-        <rect x="4" y="-3.5" width="9" height="7" rx="1" class="iss-panel"/>
-        <rect x="-4.5" y="-2.2" width="9" height="4.4" rx="2" class="iss-body"/>
-      </g>`;
-    } else {
-      art = `<ellipse cx="${b.x.toFixed(1)}" cy="${(b.y + b.r * 0.92).toFixed(1)}" rx="${(b.r * 0.95).toFixed(1)}" ry="${(b.r * 0.26).toFixed(1)}" class="body-shadow"/>` +
-        (p.id === "saturn" ? `<ellipse cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" rx="${(b.r * 1.85).toFixed(1)}" ry="${(b.r * 0.52).toFixed(1)}" class="saturn-ring back"/>` : "") +
-        `<circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${b.r.toFixed(1)}" fill="url(#grad-${p.id})" class="map-orb"/>` +
-        `<ellipse cx="${(b.x - b.r * 0.36).toFixed(1)}" cy="${(b.y - b.r * 0.42).toFixed(1)}" rx="${(b.r * 0.42).toFixed(1)}" ry="${(b.r * 0.26).toFixed(1)}" class="body-highlight"/>` +
-        (p.id === "jupiter" ? `<path d="M ${(b.x - b.r * 0.92).toFixed(1)} ${(b.y - b.r * 0.28).toFixed(1)} Q ${b.x.toFixed(1)} ${(b.y - b.r * 0.05).toFixed(1)} ${(b.x + b.r * 0.92).toFixed(1)} ${(b.y - b.r * 0.28).toFixed(1)}" class="jupiter-band"/><path d="M ${(b.x - b.r * 0.98).toFixed(1)} ${(b.y + b.r * 0.3).toFixed(1)} Q ${b.x.toFixed(1)} ${(b.y + b.r * 0.52).toFixed(1)} ${(b.x + b.r * 0.98).toFixed(1)} ${(b.y + b.r * 0.3).toFixed(1)}" class="jupiter-band"/>` : "") +
-        (p.id === "saturn" ? `<path d="M ${(b.x - b.r * 1.85).toFixed(1)} ${b.y.toFixed(1)} A ${(b.r * 1.85).toFixed(1)} ${(b.r * 0.52).toFixed(1)} 0 0 0 ${(b.x + b.r * 1.85).toFixed(1)} ${b.y.toFixed(1)}" class="saturn-ring front"/>` : "") +
-        (p.id === "sun" ? `<circle cx="${CX}" cy="${CY}" r="46" class="sun-corona"/><circle cx="${CX}" cy="${CY}" r="58" class="sun-corona outer"/>` : "");
-    }
-    return `<g class="map-body ${done ? "reached" : "locked"} ${isCur ? "current" : ""} ${isNext ? "next" : ""} ${!isCur && !isNext ? "dim" : ""}" data-body="${p.id}">
-      ${isCur ? `<circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${(b.r + 11).toFixed(1)}" class="map-current-ring"/>` : ""}
-      ${isNext ? `<circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${(b.r + 10).toFixed(1)}" class="map-pulse"/><circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${(b.r + 16).toFixed(1)}" class="map-next-ring"/>` : ""}
-      ${art}
-      ${isCur ? reticleSvg(b.x, b.y, b.r) + shipMarkerSvg(b.x + b.r + 22, b.y + b.r + 14, 0.85, -18) : ""}
-    </g>`;
+    const cls = isNext ? "next" : isCur ? "current" : "reached";
+    const status = isNext ? "次の目標" : isCur ? "現在地" : "到達済み";
+    const meta = isNext
+      ? `あと${fmtKm(p.km - dist)}（勉強 約${fmtNum(remainingStudyMinutes(p.km - dist))}分）`
+      : p.id === "earth" ? "地球から 0km"
+      : `地球から実距離 約${fmtKm(p.realKm)}`;
+    const progressBar = isNext
+      ? `<span class="route-progress"><span class="route-progress-fill" style="width:${(frac * 100).toFixed(1)}%"></span></span>
+         <span class="route-progress-text">${esc(cur.name)}→${esc(p.name)} 進行 ${Math.floor(frac * 100)}%（${fmtKm(Math.max(0, dist - cur.km))} / ${fmtKm(span)}）</span>`
+      : "";
+    return `<div class="route-row ${cls}" data-place="${p.id}">
+      <span class="route-node">${routeOrbHtml(p, isNext || isCur ? "big" : "")}${isNext ? `<span class="route-pulse" aria-hidden="true"></span>` : ""}</span>
+      <span class="route-info">
+        <span class="route-name">${esc(p.name)}<span class="route-status">${status}</span></span>
+        <span class="route-desc">${esc(p.desc)}</span>
+        <span class="route-meta">${esc(meta)}</span>
+        ${progressBar}
+      </span>
+    </div>`;
   }).join("");
-  const labelSvg = bodies.map((b) => {
-    const p = b.p;
-    const done = p.id === "earth" || reached.some((r) => r.id === p.id);
-    const isCur = cur.id === p.id;
-    const isNext = next && next.id === p.id;
-    return `<g class="map-body map-labels ${done ? "reached" : "locked"} ${isCur ? "current" : ""} ${isNext ? "next" : ""} ${!isCur && !isNext ? "dim" : ""}" data-body="${p.id}">${labelFor(b, done, isCur, isNext)}</g>`;
-  }).join("");
-  const defs = all.map((p) => `<radialGradient id="grad-${p.id}" cx="34%" cy="30%" r="82%">
-      <stop offset="0%" stop-color="${p.color2}"/><stop offset="55%" stop-color="${p.color}"/><stop offset="100%" stop-color="#0a0e2a"/>
-    </radialGradient>`).join("") +
-    `<linearGradient id="orbitGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="rgba(130,165,255,.16)"/><stop offset="55%" stop-color="rgba(130,165,255,.38)"/><stop offset="100%" stop-color="rgba(90,230,255,.75)"/>
-    </linearGradient>
-    <radialGradient id="nebulaA" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="rgba(96,80,220,.34)"/><stop offset="100%" stop-color="rgba(96,80,220,0)"/></radialGradient>
-    <radialGradient id="nebulaB" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="rgba(0,190,220,.22)"/><stop offset="100%" stop-color="rgba(0,190,220,0)"/></radialGradient>`;
-  const zoomInBtn = document.getElementById("zoomInBtn");
-  const zoomOutBtn = document.getElementById("zoomOutBtn");
-  if (zoomInBtn && zoomOutBtn) {
-    zoomInBtn.classList.toggle("active", progressZoom === "in");
-    zoomOutBtn.classList.toggle("active", progressZoom === "out");
-    zoomInBtn.onclick = () => { progressZoom = "in"; renderProgress(); };
-    zoomOutBtn.onclick = () => { progressZoom = "out"; renderProgress(); };
-  }
-  if (progressZoom === "in") {
-    // ズームイン：現在地と次の目標のみを大きく表示し、残り距離と進捗を示す
-    const bigBody = (p, x, y, r, tag) => {
-      const art = p.id === "iss"
-        ? `<g transform="translate(${x} ${y}) scale(3.2)"><rect x="-13" y="-3.5" width="9" height="7" rx="1" class="iss-panel"/><rect x="4" y="-3.5" width="9" height="7" rx="1" class="iss-panel"/><rect x="-4.5" y="-2.2" width="9" height="4.4" rx="2" class="iss-body"/></g>`
-        : `${p.id === "saturn" ? `<ellipse cx="${x}" cy="${y}" rx="${r * 1.85}" ry="${r * 0.52}" class="saturn-ring back"/>` : ""}` +
-          `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#grad-${p.id})" class="map-orb"/>` +
-          `<ellipse cx="${x - r * 0.36}" cy="${y - r * 0.42}" rx="${r * 0.42}" ry="${r * 0.26}" class="body-highlight"/>` +
-          (p.id === "saturn" ? `<path d="M ${x - r * 1.85} ${y} A ${r * 1.85} ${r * 0.52} 0 0 0 ${x + r * 1.85} ${y}" class="saturn-ring front"/>` : "") +
-          (p.id === "sun" ? `<circle cx="${x}" cy="${y}" r="${r + 16}" class="sun-corona"/><circle cx="${x}" cy="${y}" r="${r + 30}" class="sun-corona outer"/>` : "");
-      return `<circle cx="${x}" cy="${y}" r="${r + 14}" class="${tag === "現在地" ? "map-current-ring" : "map-pulse"}"/>${art}
-        <text x="${x}" y="${y + r + 42}" class="zoom-name" text-anchor="middle">${esc(p.name)}</text>
-        <text x="${x}" y="${y + r + 66}" class="zoom-sub" text-anchor="middle">${tag}・${esc(p.desc)}</text>`;
-    };
-    let zoomSvg;
-    if (next) {
-      const span = Math.max(1, next.km - cur.km);
-      const frac = Math.min(1, Math.max(0, (dist - cur.km) / span));
-      const x1 = 170, x2 = 590, y = 205;
-      const rocketX = x1 + (x2 - x1) * frac;
-      zoomSvg = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>${defs}</defs>
-        <ellipse cx="150" cy="105" rx="230" ry="120" fill="url(#nebulaA)"/>
-        <ellipse cx="640" cy="400" rx="250" ry="130" fill="url(#nebulaB)"/>
-        ${stars}
-        <line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" class="zoom-route"/>
-        <line x1="${x1}" y1="${y}" x2="${rocketX.toFixed(1)}" y2="${y}" class="zoom-route-done"/>
-        ${bigBody(cur, x1, y, 62, "現在地")}
-        ${bigBody(next, x2, y, 62, "次の目標")}
-        ${shipMarkerSvg(rocketX, y - 34, 1.15, 0)}
-        <text x="${W / 2}" y="392" class="zoom-distance" text-anchor="middle">あと ${fmtKm(next.km - dist)}（勉強 約${fmtNum(remainingStudyMinutes(next.km - dist))}分）</text>
-        <rect x="170" y="412" width="420" height="12" rx="6" class="zoom-bar-bg"/>
-        <rect x="170" y="412" width="${(420 * frac).toFixed(1)}" height="12" rx="6" class="zoom-bar-fill"/>
-        <text x="${W / 2}" y="450" class="zoom-sub" text-anchor="middle">${esc(cur.name)}から${esc(next.name)}まで ${fmtKm(span)} 中 ${fmtKm(Math.max(0, dist - cur.km))} 進行（${Math.floor(frac * 100)}%）</text>
-      </svg>`;
-    } else {
-      zoomSvg = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>${defs}</defs>${stars}
-        ${bigBody(cur, W / 2, 205, 72, "現在地")}
-        <text x="${W / 2}" y="392" class="zoom-distance" text-anchor="middle">全目的地到達！</text>
-      </svg>`;
-    }
-    document.getElementById("spaceMap").innerHTML = zoomSvg;
-  } else {
-    document.getElementById("spaceMap").innerHTML =
-      `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>${defs}</defs>
-        <ellipse cx="150" cy="105" rx="230" ry="120" fill="url(#nebulaA)"/>
-        <ellipse cx="640" cy="400" rx="250" ry="130" fill="url(#nebulaB)"/>
-        ${stars}${orbits}${bodySvg}${labelSvg}
-      </svg>`;
-  }
-  const mapEl = document.getElementById("spaceMap");
-  if (mapEl.scrollWidth > mapEl.clientWidth) mapEl.scrollLeft = (mapEl.scrollWidth - mapEl.clientWidth) / 2;
-  document.getElementById("progressPlanetList").innerHTML = placeListHtml(dist, cur, reached, progressZoom === "out");
+  document.getElementById("progressRoute").innerHTML =
+    `<div class="route-track" style="height:${visible.length * ROW_H}px">
+       <span class="route-line" aria-hidden="true"></span>
+       <span class="route-line-fill" style="height:${fillHeight}px" aria-hidden="true"></span>
+       ${rows}
+       <span class="route-ship" style="bottom:${shipBottom}px" aria-hidden="true">
+         <svg viewBox="-30 -16 60 32">${shipMarkerSvg(0, 0, 1, -90)}</svg>
+       </span>
+       ${next ? `<span class="route-fade" aria-hidden="true"></span>` : `<div class="route-complete">全目的地到達！</div>`}
+     </div>`;
 }
 
 
@@ -635,7 +640,8 @@ function titleForLevel(level) {
   for (const t of TITLES) if (level >= t.level) title = t.name;
   return title;
 }
-/* 日付をシードにした決定的ランダム選出（同じ日は再読み込みしても同じ3つ） */
+/* 日付をシードにした決定的ランダム選出（同じ日は再読み込みしても同じ。
+   選出数は基本3つ、デイリー増加スキルで最大5つまで増える） */
 function dailyTasksFor(dateStr) {
   let seed = 2166136261;
   for (const ch of dateStr) {
@@ -652,7 +658,7 @@ function dailyTasksFor(dateStr) {
     const j = Math.floor(rand() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  return pool.slice(0, 3);
+  return pool.slice(0, skillEffects().dailyCount);
 }
 function autoProgress(task, dateStr) {
   const records = recordsOn(dateStr);
@@ -742,7 +748,7 @@ function streakDays() {
   return count;
 }
 function streakMultiplier(days) {
-  // 2日連続×1.10、以降1日ごとに+5%、上限×2.00（スキルで上乗せ・上限拡張・上乗せ増幅）
+  // 2日連続×1.10、以降1日ごとに+5%、上限×2.00（連続時間ブーストで微増・上限×2.05）
   const d = days == null ? streakDays() : days;
   if (d < 2) return 1;
   const fx = skillEffects();
@@ -755,22 +761,34 @@ function streakMultiplier(days) {
 function awardXp(baseXp, kind, ctx) {
   const c = ctx || {};
   const fx = skillEffects();
-  let mult = streakMultiplier() * fx.allXpMult;
+  const dateStr = c.date || todayStr();
+  let base = baseXp;
+  let mult = streakMultiplier() * fx.allXpMult * fx.baseXpMult;
   if (kind === "focus") {
-    mult *= fx.focusXpMult;
-    if ((c.minutes || 0) >= 25) mult *= 1 + fx.longSessionBonus;
-    mult *= 1 + Math.min(0.30, fx.cycleBonusPer * (c.cycles || 0));
+    base += fx.flatXpPerSession; // 記録ごとの固定ボーナス
+    const minutes = c.minutes || 0;
+    // その日の何回目のセッションか（記録追加後に呼ばれるので現在の記録を含む）
+    const sessionIndex = c.sessionIndex != null ? c.sessionIndex : recordsOn(dateStr).length;
+    if (sessionIndex <= 1) mult *= 1 + fx.firstSessionBonus;
+    if (sessionIndex >= 2) mult *= 1 + fx.repeatXpBonus;
+    if (sessionIndex >= 3) mult *= 1 + fx.thirdPlusBonus;
+    mult *= 1 + Math.min(fx.cycleXpCap, fx.cycleXpPer * (c.cycles || 0));
+    if (minutes >= 25) mult *= 1 + fx.long25Bonus;
+    if (minutes >= 50) mult *= 1 + fx.long50Bonus;
+    if (minutes >= 90) mult *= 1 + fx.long90Bonus;
   } else if (kind === "daily") {
     mult *= fx.dailyXpMult;
   }
-  const dateStr = c.date || todayStr();
   const distinctTags = new Set(recordsOn(dateStr).map((r) => r.tagId).filter(Boolean)).size;
   if (distinctTags >= 2) mult *= 1 + fx.tagDiversityBonus;
   const dow = parseDate(dateStr).getDay();
   if (dow === 0 || dow === 6) mult *= 1 + fx.weekendBonus;
   const hour = c.hour == null ? new Date().getHours() : c.hour;
   if (hour < 9 || hour >= 21) mult *= 1 + fx.dawnDuskBonus;
-  const amount = Math.round(baseXp * mult * 10) / 10;
+  if (streakDays() >= 7) mult *= 1 + fx.weeklyStreakBonus;
+  // ゲームを崩壊させないため、連続ボーナス込みのXP倍率は×2.5で頭打ち
+  mult = Math.min(2.5, mult);
+  const amount = Math.round(base * mult * 10) / 10;
   addXp(amount);
   return amount;
 }
@@ -830,10 +848,8 @@ function renderGame() {
   const info = levelInfo(state.game.xp);
   const pct = Math.round(info.progress * 100);
   document.getElementById("levelLabel").textContent = `Lv.${info.level}`;
-  document.getElementById("titleLabel").textContent = titleForLevel(info.level);
   const days = streakDays();
-  document.getElementById("streakLabel").textContent =
-    `${days}日連続 ×${streakMultiplier(days).toFixed(2)}`;
+  document.getElementById("streakLabel").textContent = `${days}日連続`;
   const sp = availableSp();
   const spBadge = document.getElementById("spBadge");
   spBadge.textContent = `SP ${sp}`;
@@ -841,17 +857,47 @@ function renderGame() {
   document.getElementById("xpBar").style.width = `${pct}%`;
   document.getElementById("xpBarWrap").setAttribute("aria-valuenow", String(Math.round(info.inLevel)));
   document.getElementById("xpLabel").textContent =
-    `${fmtXp(info.inLevel)} / ${XP_PER_LEVEL} XP（次のレベルまで ${fmtXp(info.next - state.game.xp)} XP・累計 ${fmtXp(state.game.xp)} XP）`;
+    `${fmtXp(info.inLevel)} / ${XP_PER_LEVEL} XP`;
   const today = todayStr();
   const doneCount = dailyTasksFor(today).filter((t) => isTaskDone(today, t.id)).length;
-  document.getElementById("dailyCount").textContent = `${doneCount}/3`;
+  document.getElementById("dailyCount").textContent = `${doneCount}/${dailyTasksFor(today).length}`;
 }
 
 
 
-/* ---------- スキルツリーUI ---------- */
+/* ---------- スキルツリーUI（壮大な回路基板） ---------- */
+let selectedSkillId = null;
 function skillPrereqMet(skill) {
   return skill.requires.every((req) => skillRank(req.id) >= req.rank);
+}
+function skillStateClass(skill) {
+  const rank = skillRank(skill.id);
+  if (rank >= skill.maxRank) return "owned";
+  if (!skillPrereqMet(skill)) return "locked";
+  return availableSp() >= skill.cost ? "buyable" : "poor";
+}
+/* 直角に折れるトレース（配線）のパス */
+function tracePath(x1, y1, x2, y2) {
+  const mx = Math.round((x1 + x2) / 2);
+  return { d: `M${x1} ${y1} H${mx} V${y2} H${x2}`, vias: [[mx, y1], [mx, y2]] };
+}
+function circuitDecor() {
+  // 基板らしい装飾トレースとビア（決定的に生成）
+  let seed = 1234567;
+  const rand = () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  let out = "";
+  for (let i = 0; i < 46; i += 1) {
+    const x = Math.round(rand() * CIRCUIT_W / 20) * 20;
+    const y = Math.round(rand() * CIRCUIT_H / 20) * 20;
+    const len = 60 + Math.round(rand() * 5) * 40;
+    const horiz = rand() > 0.5;
+    const x2 = horiz ? x + len : x;
+    const y2 = horiz ? y : y + len;
+    const bend = rand() > 0.5 ? 40 : -40;
+    out += `<path class="circuit-decor" d="M${x} ${y} L${x2} ${y2} ${horiz ? `L${x2} ${y2 + bend}` : `L${x2 + bend} ${y2}`}"/>`
+      + `<circle class="circuit-via decor" cx="${x}" cy="${y}" r="3"/>`;
+  }
+  return out;
 }
 function renderSkillTree() {
   const info = levelInfo(state.game.xp);
@@ -859,43 +905,184 @@ function renderSkillTree() {
   const days = streakDays();
   document.getElementById("skillSummary").innerHTML =
     `<span class="skill-sp">SP ${availableSp()}</span>` +
-    `<span>Lv.${info.level}「${esc(titleForLevel(info.level))}」</span>` +
-    `<span>速度 1時間で${fmtKm(60 * fx.distanceMult)}（×${fx.distanceMult.toFixed(2)}）</span>` +
-    `<span>${days}日連続 ×${streakMultiplier(days).toFixed(2)}</span>`;
+    `<span>Lv.${info.level}「${esc(titleForLevel(info.level))}」</span>`;
+  // 現在のステータス詳細（ヘッダーから移した情報を含む性能一覧）
+  const dist = distanceKm();
+  const cur = currentPlace(dist);
+  const next = nextPlace(dist);
+  const condBonuses = [];
+  if (fx.repeatXpBonus) condBonuses.push(`2回目以降セッションXP +${Math.round(fx.repeatXpBonus * 100)}%`);
+  if (fx.thirdPlusBonus) condBonuses.push(`3回目以降XP +${Math.round(fx.thirdPlusBonus * 100)}%`);
+  if (fx.firstSessionBonus) condBonuses.push(`初回セッションXP +${Math.round(fx.firstSessionBonus * 100)}%`);
+  if (fx.flatXpPerSession) condBonuses.push(`記録ごと +${fx.flatXpPerSession} XP`);
+  if (fx.cycleXpPer) condBonuses.push(`サイクルXP +${Math.round(fx.cycleXpPer * 100)}%/回`);
+  if (fx.long25Bonus) condBonuses.push(`25分以上XP +${Math.round(fx.long25Bonus * 100)}%`);
+  if (fx.long50Bonus) condBonuses.push(`50分以上XP +${Math.round(fx.long50Bonus * 100)}%`);
+  if (fx.long90Bonus) condBonuses.push(`90分以上XP +${Math.round(fx.long90Bonus * 100)}%`);
+  if (fx.tagDiversityBonus) condBonuses.push(`タグ多様性XP +${Math.round(fx.tagDiversityBonus * 100)}%`);
+  if (fx.weekendBonus) condBonuses.push(`週末XP +${Math.round(fx.weekendBonus * 100)}%`);
+  if (fx.dawnDuskBonus) condBonuses.push(`朝夜XP +${Math.round(fx.dawnDuskBonus * 100)}%`);
+  if (fx.weeklyStreakBonus) condBonuses.push(`7日連続XP +${Math.round(fx.weeklyStreakBonus * 100)}%`);
+  if (fx.repeatDistanceRate) condBonuses.push(`反復距離 +${Math.round(fx.repeatDistanceRate * 100)}%`);
+  if (fx.streakDistanceRate) condBonuses.push(`継続距離 +${Math.round(fx.streakDistanceRate * 100)}%`);
+  if (fx.arrivalBonusXp) condBonuses.push(`到達ボーナス +${fx.arrivalBonusXp} XP`);
+  const statusItems = [
+    ["称号", `「${titleForLevel(info.level)}」`],
+    ["経験値", `${fmtXp(info.inLevel)} / ${XP_PER_LEVEL} XP（次まで ${fmtXp(info.next - state.game.xp)} XP・累計 ${fmtXp(state.game.xp)} XP）`],
+    ["スキルポイント", `所有 ${availableSp()} SP（使用 ${spentSp()} / 獲得 ${totalSp()}）`],
+    ["連続集中", `${days}日連続（XP倍率 ×${streakMultiplier(days).toFixed(2)}）`],
+    ["基礎スピード", `×${fx.baseSpeed.toFixed(2)}（1時間で${fmtKm(60 * fx.baseSpeed)}）`],
+    ["現在地", `${cur.name}（地球から ${fmtKm(dist)}）`],
+    ["次の目標", next ? `${next.name}まで あと${fmtKm(next.km - dist)}（勉強 約${fmtNum(remainingStudyMinutes(next.km - dist))}分）` : "全目的地到達"],
+    ["XP倍率", `基礎 ×${fx.baseXpMult.toFixed(2)}／全体 ×${fx.allXpMult.toFixed(2)}／デイリー ×${fx.dailyXpMult.toFixed(2)}`],
+    ["デイリー", `1日${fx.dailyCount}つ`],
+    ["条件ボーナス", condBonuses.length ? condBonuses.join("・") : "なし（スキルで解放）"],
+  ];
+  document.getElementById("skillStatus").innerHTML =
+    `<div class="skill-status-title">現在のステータス</div>` +
+    statusItems.map(([k, v]) =>
+      `<div class="skill-status-item"><span class="skill-status-key">${esc(k)}</span><span class="skill-status-val">${esc(v)}</span></div>`).join("");
   document.getElementById("skillRespecBtn").disabled = spentSp() === 0;
-  const tree = document.getElementById("skillTree");
-  tree.innerHTML = SKILL_BRANCHES.map((branch) => {
-    const nodes = SKILLS.filter((s) => s.branch === branch.id).map((s) => {
-      const rank = skillRank(s.id);
-      const maxed = rank >= s.maxRank;
-      const prereqMet = skillPrereqMet(s);
-      const afford = availableSp() >= s.cost;
-      const canBuy = !maxed && prereqMet && afford;
-      const stateClass = maxed ? "maxed" : rank > 0 ? "owned" : canBuy ? "buyable" : "locked";
-      const reqText = s.requires.length
-        ? s.requires.map((req) => `${SKILL_BY_ID[req.id].name} Lv.${req.rank}`).join("＋")
-        : "前提なし";
-      const pips = Array.from({ length: s.maxRank }, (_, i) =>
-        `<i class="skill-pip${i < rank ? " on" : ""}"></i>`).join("");
-      const status = maxed ? "MAX" : !prereqMet ? "前提未達" : !afford ? "SP不足" : `SP ${s.cost} で強化`;
-      return `<button type="button" class="skill-node ${stateClass}" data-skill-id="${s.id}" ${canBuy ? "" : "disabled"}
-          aria-label="${esc(s.name)} ランク${rank}/${s.maxRank} ${status}">
-          <span class="skill-node-head"><span class="skill-icon" aria-hidden="true">${skillIconSvg(s.icon)}</span>
-          <span class="skill-name">${esc(s.name)}</span><span class="skill-rank">Lv.${rank}/${s.maxRank}</span></span>
-          <span class="skill-pips">${pips}</span>
-          <span class="skill-desc">${esc(s.desc)}</span>
-          <span class="skill-meta"><span>前提: ${esc(reqText)}</span><span class="skill-cost">${status}</span></span>
-        </button>`;
-    }).join("");
-    return `<section class="skill-branch branch-${branch.id}">
-      <h3><span class="skill-icon">${skillIconSvg(branch.icon)}</span> ${esc(branch.name)}</h3>
-      <p class="note">${esc(branch.desc)}</p>
-      <div class="skill-nodes">${nodes}</div>
-    </section>`;
+  const notice = document.getElementById("skillRefundNotice");
+  if (state.game.skillRefundNotice) {
+    notice.innerHTML = `<span>スキルツリーが回路型に刷新されました。旧ツリーで使ったSPは全額返還され、未振り分けの状態に戻っています（レベル・記録はそのままです）。</span>`
+      + `<button type="button" id="skillRefundDismiss" class="btn small ghost">了解</button>`;
+    notice.classList.remove("hidden");
+    document.getElementById("skillRefundDismiss").addEventListener("click", () => {
+      state.game.skillRefundNotice = false;
+      save();
+      renderSkillTree();
+    });
+  } else {
+    notice.innerHTML = "";
+    notice.classList.add("hidden");
+  }
+  document.getElementById("skillLegend").innerHTML = SKILL_BRANCHES.map((b) =>
+    `<span class="skill-legend-item" style="--branch:${b.color}"><i></i><strong>${esc(b.name)}</strong><span class="skill-legend-desc">${esc(b.desc)}</span></span>`).join("");
+
+  // トレース（配線）: コア→各枝の入口、前提ノード→ノード
+  const posById = {};
+  for (const skill of SKILLS) posById[skill.id] = skillNodePos(skill);
+  let edges = "";
+  for (const branch of SKILL_BRANCHES) {
+    const first = SKILLS.find((sk) => sk.branch === branch.id && sk.slot === "s1");
+    const p = posById[first.id];
+    const t = tracePath(CIRCUIT_CORE.x, CIRCUIT_CORE.y, p.x, p.y);
+    const cls = skillRank(first.id) > 0 ? "active" : "available";
+    edges += `<path class="circuit-trace ${cls}" style="--branch:${branch.color}" d="${t.d}"/>`
+      + t.vias.map(([vx, vy]) => `<circle class="circuit-via ${cls}" style="--branch:${branch.color}" cx="${vx}" cy="${vy}" r="4"/>`).join("");
+  }
+  for (const skill of SKILLS) {
+    const branch = SKILL_BRANCHES.find((b) => b.id === skill.branch);
+    const p = posById[skill.id];
+    for (const req of skill.requires) {
+      const q = posById[req.id];
+      const t = tracePath(q.x, q.y, p.x, p.y);
+      const cls = skillRank(skill.id) > 0 ? "active"
+        : skillPrereqMet(skill) ? "available" : "locked";
+      edges += `<path class="circuit-trace ${cls}" style="--branch:${branch.color}" d="${t.d}"/>`
+        + t.vias.map(([vx, vy]) => `<circle class="circuit-via ${cls}" style="--branch:${branch.color}" cx="${vx}" cy="${vy}" r="4"/>`).join("");
+    }
+  }
+  // ノード（チップ／端子）
+  const nodes = SKILLS.map((skill) => {
+    const branch = SKILL_BRANCHES.find((b) => b.id === skill.branch);
+    const p = posById[skill.id];
+    const cls = skillStateClass(skill);
+    const r = skill.unique ? 31 : 25;
+    const selected = selectedSkillId === skill.id;
+    const status = cls === "owned" ? "取得済" : `SP ${skill.cost}`;
+    const diamond = skill.unique
+      ? `<polygon class="circuit-diamond" points="${p.x},${p.y - r - 9} ${p.x + r + 9},${p.y} ${p.x},${p.y + r + 9} ${p.x - r - 9},${p.y}"/>` : "";
+    return `<g class="circuit-node ${cls}${skill.unique ? " unique" : ""}${selected ? " selected" : ""}"
+        style="--branch:${branch.color}" data-skill-id="${skill.id}" tabindex="0" role="button"
+        aria-label="${esc(skill.name)} ${status} ${esc(skill.desc)}">
+      ${diamond}
+      <circle class="circuit-node-ring" cx="${p.x}" cy="${p.y}" r="${r}"/>
+      <circle class="circuit-node-face" cx="${p.x}" cy="${p.y}" r="${r - 6}"/>
+      <g class="circuit-node-icon" transform="translate(${p.x - 11} ${p.y - 11}) scale(0.92)">${SKILL_ICON_PATHS[skill.icon] || SKILL_ICON_PATHS.star}</g>
+      <text class="circuit-node-name" x="${p.x}" y="${p.y + r + 17}" text-anchor="middle">${esc(skill.name)}</text>
+      <text class="circuit-node-cost" x="${p.x}" y="${p.y + r + 33}" text-anchor="middle">${status}</text>
+    </g>`;
   }).join("");
-  tree.querySelectorAll("[data-skill-id]").forEach((btn) => {
-    btn.addEventListener("click", () => buySkill(btn.dataset.skillId));
+  const branchLabels = SKILL_BRANCHES.map((branch) => {
+    const end = SKILLS.find((sk) => sk.branch === branch.id && sk.slot === "s10");
+    const p = posById[end.id];
+    const { dx, dy } = BRANCH_DIR[branch.id];
+    const lx = Math.round(p.x + dx * 72), ly = Math.round(p.y + dy * 72);
+    return `<text class="circuit-branch-label" style="--branch:${branch.color}" x="${lx}" y="${ly}" text-anchor="middle">${esc(branch.name)}</text>`;
+  }).join("");
+  document.getElementById("skillTree").innerHTML =
+    `<svg class="circuit-svg" viewBox="0 0 ${CIRCUIT_W} ${CIRCUIT_H}" width="${CIRCUIT_W}" height="${CIRCUIT_H}" role="group" aria-label="スキルツリー回路図">
+      <defs>
+        <pattern id="circuitGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+          <path d="M40 0H0V40" fill="none" stroke="rgba(90,130,255,.10)" stroke-width="1"/>
+          <circle cx="0" cy="0" r="1.6" fill="rgba(120,170,255,.22)"/>
+        </pattern>
+        <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="rgba(174,244,255,.95)"/>
+          <stop offset="45%" stop-color="rgba(46,230,255,.55)"/>
+          <stop offset="100%" stop-color="rgba(46,230,255,0)"/>
+        </radialGradient>
+      </defs>
+      <rect class="circuit-board" x="0" y="0" width="${CIRCUIT_W}" height="${CIRCUIT_H}"/>
+      <rect x="0" y="0" width="${CIRCUIT_W}" height="${CIRCUIT_H}" fill="url(#circuitGrid)"/>
+      ${circuitDecor()}
+      ${edges}
+      <g class="circuit-core">
+        <circle cx="${CIRCUIT_CORE.x}" cy="${CIRCUIT_CORE.y}" r="86" fill="url(#coreGlow)"/>
+        <circle class="circuit-core-ring outer" cx="${CIRCUIT_CORE.x}" cy="${CIRCUIT_CORE.y}" r="52"/>
+        <circle class="circuit-core-ring" cx="${CIRCUIT_CORE.x}" cy="${CIRCUIT_CORE.y}" r="40"/>
+        <g class="circuit-core-icon" transform="translate(${CIRCUIT_CORE.x - 17} ${CIRCUIT_CORE.y - 22}) scale(1.42)">${SKILL_ICON_PATHS.core}</g>
+        <text class="circuit-core-label" x="${CIRCUIT_CORE.x}" y="${CIRCUIT_CORE.y + 30}" text-anchor="middle">Lv.${info.level} / SP ${availableSp()}</text>
+      </g>
+      ${branchLabels}
+      ${nodes}
+    </svg>`;
+  document.querySelectorAll("#skillTree [data-skill-id]").forEach((el) => {
+    el.addEventListener("click", () => selectSkill(el.dataset.skillId));
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectSkill(el.dataset.skillId); }
+    });
   });
+  renderSkillDetail();
+}
+function selectSkill(id) {
+  selectedSkillId = id;
+  renderSkillTree();
+}
+function renderSkillDetail() {
+  const detail = document.getElementById("skillDetail");
+  const skill = SKILL_BY_ID[selectedSkillId];
+  if (!skill) {
+    detail.innerHTML = `<p class="note">回路上のノードを押すと詳細が表示され、SPで購入できます。ドラッグ／スクロールで基板全体を辿れます。菱形のノードはユニークスキルです。</p>`;
+    return;
+  }
+  const branch = SKILL_BRANCHES.find((b) => b.id === skill.branch);
+  const rank = skillRank(skill.id);
+  const cls = skillStateClass(skill);
+  const reqText = skill.requires.length
+    ? skill.requires.map((req) => `${SKILL_BY_ID[req.id].name}${skillRank(req.id) >= req.rank ? "（達成）" : "（未達）"}`).join("＋")
+    : "前提なし";
+  const canBuy = cls === "buyable";
+  const status = cls === "owned" ? "取得済み" : cls === "locked" ? "前提スキル未達"
+    : cls === "poor" ? `SP不足（あと${skill.cost - availableSp()} SP）` : `SP ${skill.cost} で購入`;
+  detail.innerHTML = `
+    <div class="skill-detail-head">
+      <span class="skill-icon" style="color:${branch.color}">${skillIconSvg(skill.icon)}</span>
+      <strong>${esc(skill.name)}</strong>
+      <span class="skill-detail-branch" style="--branch:${branch.color}">${esc(branch.name)}</span>
+      ${skill.unique ? `<span class="skill-unique-badge">ユニーク</span>` : ""}
+      <span class="skill-rank">ランク ${rank}/${skill.maxRank}</span>
+    </div>
+    <p class="skill-detail-desc">${esc(skill.desc)}</p>
+    <div class="skill-detail-meta">
+      <span>コスト: SP ${skill.cost}（所有 ${availableSp()} SP）</span>
+      <span>前提: ${esc(reqText)}</span>
+      <button type="button" id="skillBuyBtn" class="btn ${canBuy ? "go" : "ghost"}" ${canBuy ? "" : "disabled"}>${status}</button>
+    </div>`;
+  const buyBtn = document.getElementById("skillBuyBtn");
+  if (buyBtn && canBuy) buyBtn.addEventListener("click", () => buySkill(skill.id));
 }
 function buySkill(id) {
   const skill = SKILL_BY_ID[id];
@@ -903,15 +1090,22 @@ function buySkill(id) {
   if (skillRank(id) >= skill.maxRank || !skillPrereqMet(skill) || availableSp() < skill.cost) return;
   state.game.skills[id] = skillRank(id) + 1;
   save();
+  reconcileAutoTasks(); // デイリー増加スキルを即反映
   renderSkillTree();
-  renderGame();
+  renderDaily();
   renderProgress();
-  syncPlaces(true); // 距離倍率上昇で目的地に到達したらお祝い＋到達ボーナス
-  toast(`「${skill.name}」を Lv.${skillRank(id)} に強化しました`);
+  syncPlaces(true); // 距離上昇で目的地に到達したらお祝い＋到達ボーナス
+  toast(`「${skill.name}」を取得しました`);
 }
 function openSkillTree() {
   renderSkillTree();
   document.getElementById("skillModal").classList.remove("hidden");
+  // 中央コアが見える位置へスクロール
+  requestAnimationFrame(() => {
+    const vp = document.getElementById("skillViewport");
+    vp.scrollLeft = (CIRCUIT_W - vp.clientWidth) / 2;
+    vp.scrollTop = (CIRCUIT_H - vp.clientHeight) / 2;
+  });
 }
 function closeSkillTree() {
   document.getElementById("skillModal").classList.add("hidden");
@@ -923,14 +1117,38 @@ document.getElementById("skillModal").addEventListener("click", (e) => {
 });
 document.getElementById("skillRespecBtn").addEventListener("click", () => {
   if (spentSp() === 0) return;
-  if (!confirm(`スキルを振り直しますか？使用した ${spentSp()} SP が全て戻ります（距離倍率は初期値に戻ります）。`)) return;
+  if (!confirm(`スキルを振り直しますか？使用した ${spentSp()} SP が全て戻ります（基礎スピードは×1.00に戻ります）。`)) return;
   state.game.skills = {};
   save();
+  reconcileAutoTasks();
   renderSkillTree();
-  renderGame();
+  renderDaily();
   renderProgress();
   toast("スキルを振り直しました");
 });
+/* 回路基板のドラッグパン（マウスのみ。タッチはネイティブスクロール） */
+(() => {
+  const vp = document.getElementById("skillViewport");
+  let dragging = false, moved = false, startX = 0, startY = 0, startL = 0, startT = 0;
+  vp.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse") return;
+    dragging = true; moved = false;
+    startX = e.clientX; startY = e.clientY;
+    startL = vp.scrollLeft; startT = vp.scrollTop;
+  });
+  vp.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - startX, dy = e.clientY - startY;
+    if (Math.abs(dx) + Math.abs(dy) > 5) moved = true;
+    if (moved) { vp.scrollLeft = startL - dx; vp.scrollTop = startT - dy; }
+  });
+  const end = () => { dragging = false; };
+  vp.addEventListener("pointerup", end);
+  vp.addEventListener("pointerleave", end);
+  vp.addEventListener("click", (e) => {
+    if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; }
+  }, true);
+})();
 
 /* ---------- タイマー ---------- */
 const timer = {
@@ -1274,8 +1492,8 @@ function renderStats() {
       ? [...tagMap.entries()].map(([tagId, sec]) =>
           `<div class="graph-seg" style="height:${(sec / dayTotal) * 100}%;background:${esc(tagById(tagId).color)}"></div>`).join("")
       : "";
-    const label = (d === 1 || d % 5 === 0 || d === daysInMonth) ? d : "";
-    graphHtml += `<div class="graph-col ${dateStr === selectedDate ? "selected" : ""}"
+    const label = (d - 1) % 5 === 0 ? d : ""; // 5日ごとの等間隔目盛り（1・6・11・…・31）
+    graphHtml += `<div class="graph-col ${label ? "tick" : ""} ${dateStr === selectedDate ? "selected" : ""}"
         data-date="${dateStr}" title="${month + 1}/${d} 合計${formatDuration(dayTotal)}" role="button" tabindex="0">
         <div class="graph-stack" style="height:${stackPct}%">${segs}</div>
         <div class="g-label">${label}</div>
@@ -1387,6 +1605,7 @@ function renderDaily() {
   renderGame();
   const today = todayStr();
   const tasks = dailyTasksFor(today);
+  document.getElementById("dailyTitle").textContent = `今日のデイリー（${tasks.length}つ）`;
   const list = document.getElementById("taskList");
   list.innerHTML = tasks.map((task) => {
     const done = isTaskDone(today, task.id);
