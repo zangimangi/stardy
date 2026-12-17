@@ -1898,10 +1898,10 @@ function renderDaily() {
     return `<li class="task-item ${done ? "done" : ""}" data-task-id="${esc(task.id)}">
       <span class="task-check" aria-hidden="true">${done ? "✓" : ""}</span>
       <div class="task-main">
-        <div class="task-title">${esc(task.title)}${done ? `<span class="task-done-chip">達成</span>` : ""}</div>
+        <div class="task-title">${esc(task.title)}</div>
         <div class="task-meta">
           <span class="task-xp">+${task.xp} XP</span>
-          <span>${done ? "達成済み" : progressText}</span>
+          <span>${progressText}</span>
         </div>
         <div class="task-progress"><div class="task-progress-fill" style="width:${progressPct}%"></div></div>
       </div>
