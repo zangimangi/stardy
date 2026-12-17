@@ -1018,15 +1018,13 @@ function renderSkillTree() {
   // ブーストを押すと詳細ポップアップが開く。
   document.getElementById("skillStatus").innerHTML =
     `<div class="skill-perf-item"><span class="skill-perf-key">速度</span>` +
-    `<span class="skill-perf-val">${fmtPerMin(fx.speedPerMin)}<span class="skill-perf-unit">km/分</span></span>` +
-    `<span class="skill-perf-sub">1分の勉強で進む距離</span></div>` +
+    `<span class="skill-perf-val">${fmtPerMin(fx.speedPerMin)}<span class="skill-perf-unit">km/分</span></span>` + `</div>` +
     `<div class="skill-perf-item"><span class="skill-perf-key">経験値</span>` +
-    `<span class="skill-perf-val">${fmtPerMin(fx.xpPerMin)}<span class="skill-perf-unit">XP/分</span></span>` +
-    `<span class="skill-perf-sub">1分の勉強でもらえる基礎値</span></div>` +
+    `<span class="skill-perf-val">${fmtPerMin(fx.xpPerMin)}<span class="skill-perf-unit">XP/分</span></span>` + `</div>` +
     `<button type="button" id="boostDetailBtn" class="skill-perf-item skill-perf-boost" aria-haspopup="dialog" aria-label="ブースト詳細を開く">` +
     `<span class="skill-perf-key">ブースト</span>` +
     `<span class="skill-perf-val">×${fx.boostRate.toFixed(3).replace(/0+$/, "").replace(/\.$/, ".0")}</span>` +
-    `<span class="skill-perf-sub">1段階あたり・詳細を見る</span></button>`;
+    `</button>`;
   document.getElementById("boostDetailBtn").addEventListener("click", openBoostPopup);
   // 基礎ステータス以外は取得済みユニークスキルを簡潔なカードで表示
   const ownedUniques = SKILLS.filter((sk) => sk.unique && skillRank(sk.id) > 0);
