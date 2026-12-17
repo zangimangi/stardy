@@ -2787,3 +2787,691 @@ input[type="checkbox"]:checked::after { left: 22px; }
 .route-desc { font-size: .82rem; }
 .route-meta { font-size: .8rem; }
 .route-progress-text { font-size: .72rem; }
+
+/* ============================================================
+   v38: MAC TERMINAL x AEROSPACE INDUSTRIAL SYSTEM
+   文字の感じはタイトル STARDY / サブタイトル
+   CREW STUDY CONSOLE / SYS-01 を基準に全体へ展開。
+   視認性は下げない（本文サイズ・コントラスト維持）。
+   ============================================================ */
+:root {
+  --bg: #090b0d;
+  --panel: #111619;
+  --panel-2: #151b1f;
+  --panel-3: #1a2126;
+  --inset: #0c1013;
+  --border: #29343a;
+  --border-strong: #3a474f;
+  --text: #c5d0cc;
+  --muted: #8b9891;
+  --ok: #80c69a;
+  --caution: #d5a34d;
+  --warn: #d65d55;
+  --info: #8aa8a0;
+  --surface: var(--panel);
+  --surface-2: var(--panel-2);
+  --primary: var(--panel-3);
+  --glow: var(--info);
+  --danger: var(--warn);
+  --shadow: 0 10px 24px rgba(0,0,0,.5);
+  --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Hiragino Sans", "Noto Sans JP", monospace;
+  --font-label: var(--font-mono);
+  --font-body: var(--font-mono);
+  --screw: radial-gradient(circle at 38% 32%, #7d8a8f 0 22%, #4a555c 48%, #222a2f 82%, #10151a 100%);
+}
+html { background: var(--bg); }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  line-height: 1.55;
+}
+/* 窓モジュールは残すが、文字情報が主役になるよう景色を落とす */
+body::before {
+  inset: 8px;
+  background-image:
+    linear-gradient(180deg, rgba(9,11,13,.72), rgba(9,11,13,.86) 72%, rgba(9,11,13,.94)),
+    var(--theme-image, linear-gradient(180deg, #0d1216, #090b0d));
+  animation: themeDrift 140s ease-in-out infinite alternate;
+}
+body::after {
+  box-shadow: inset 0 0 0 8px #0d1114, inset 0 0 0 9px var(--border);
+}
+.window-target {
+  top: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  color: var(--text);
+  letter-spacing: .2em;
+  box-shadow: none;
+}
+.window-target::before { background: var(--ok); border-radius: 1px; }
+
+/* ---- レイアウト: ターミナルウィンドウ＋左モジュール一覧 ---- */
+.wrap {
+  max-width: 1120px;
+  padding: 44px 20px calc(40px + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  column-gap: 14px;
+  row-gap: 12px;
+  align-items: start;
+}
+.wrap::after { display: none; }
+.topbar { grid-column: 1 / -1; margin-bottom: 0; }
+.sysbar { grid-column: 1 / -1; }
+.tabs { grid-column: 1; grid-row: 3; position: sticky; top: 44px; }
+.panel { grid-column: 2; grid-row: 3; min-width: 0; }
+.term-log { grid-column: 1 / -1; grid-row: 4; }
+
+/* ---- ヘッダー: タイトル文字の感じは維持 ---- */
+.topbar h1 {
+  font-family: var(--font-mono);
+  font-size: 1.55rem; font-weight: 700;
+  letter-spacing: .34em; text-transform: uppercase;
+  color: var(--text); padding-top: 4px;
+}
+.topbar h1::after {
+  content: "CREW STUDY CONSOLE / SYS-01";
+  font-family: var(--font-mono); font-size: .62rem; font-weight: 500;
+  letter-spacing: .22em; color: var(--muted);
+}
+.player-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  box-shadow: none;
+}
+.player-card:hover { border-color: var(--border-strong); box-shadow: none; }
+.level-pill, .sp-badge {
+  background: var(--inset); border: 1px solid var(--border);
+  border-radius: 2px; color: var(--text); letter-spacing: .14em;
+}
+.sp-badge { color: var(--caution); }
+.sp-badge.zero { color: var(--muted); }
+.player-card .streak { color: var(--muted); letter-spacing: .08em; }
+.xp-bar { background: var(--inset); border: 1px solid var(--border); border-radius: 1px; box-shadow: none; }
+.xp-fill { background: var(--ok); }
+.player-card .xp-label { color: var(--muted); letter-spacing: .1em; }
+
+/* ---- システムステータスバー（実時刻・実状態） ---- */
+.sysbar {
+  display: flex; flex-wrap: wrap; gap: 6px 22px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 7px 14px;
+  font-size: .72rem; letter-spacing: .18em; color: var(--muted);
+}
+.sysbar b { color: var(--text); font-weight: 600; }
+.sysbar b.active { color: var(--ok); }
+.sysbar-clock { margin-left: auto; color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* ---- 左ナビ: モジュール一覧 ---- */
+.tabs {
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 8px;
+  box-shadow: none;
+}
+.tabs::before {
+  content: "MODULES";
+  font-size: .62rem; letter-spacing: .26em; color: var(--muted);
+  padding: 2px 8px 8px; border-bottom: 1px solid var(--border); margin-bottom: 6px;
+}
+.tabs button {
+  display: flex; align-items: center; gap: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: .9rem; font-weight: 500; letter-spacing: .16em;
+  text-align: left;
+  padding: 10px 8px;
+  box-shadow: none; text-shadow: none;
+}
+.tabs button::before { content: ">"; color: var(--border-strong); font-weight: 700; }
+.tabs button::after {
+  margin-left: auto; font-size: .6rem; letter-spacing: .18em; color: var(--muted); opacity: .8;
+}
+.tabs button[data-tab="timer"]::after { content: "TMR-01"; }
+.tabs button[data-tab="stats"]::after { content: "STA-02"; }
+.tabs button[data-tab="progress"]::after { content: "NAV-03"; }
+.tabs button[data-tab="settings"]::after { content: "CFG-04"; }
+.tabs button:hover:not(.active) { background: var(--panel-2); color: var(--text); }
+.tabs button:active { transform: translateY(1px); box-shadow: none; }
+.tabs button.active {
+  background: var(--panel-2);
+  color: var(--text);
+  border-color: var(--border);
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+.tabs button.active::before { color: var(--ok); }
+.tabs .icon { width: 15px; height: 15px; opacity: .8; }
+
+/* ---- パネル: ターミナルウィンドウ ---- */
+.panel, .modal-card, .skill-popup-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  box-shadow: 0 12px 28px rgba(0,0,0,.5);
+}
+.panel { padding: 20px 22px 22px; }
+.panel::before {
+  top: 10px; right: 16px;
+  font-size: .62rem; letter-spacing: .22em; color: var(--muted); opacity: 1;
+}
+#panel-timer::before    { content: "PANEL TMR-01 · MAIN CONTROL"; }
+#panel-stats::before    { content: "PANEL STA-02 · DATA MONITOR"; }
+#panel-progress::before { content: "PANEL NAV-03 · TELEMETRY"; }
+#panel-settings::before { content: "PANEL CFG-04 · SYSTEM CONFIG"; }
+.panel h2, .panel h3, .modal-head h2 {
+  font-family: var(--font-mono);
+  font-weight: 700; letter-spacing: .2em;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+  padding-left: 0; padding-bottom: 7px;
+}
+.panel h2 { font-size: 1.02rem; }
+.panel h3 { font-size: .92rem; }
+.panel h2::before, .panel h3::before {
+  content: "> "; position: static; width: auto; height: auto;
+  background: none; color: var(--ok); font-weight: 700;
+}
+.panel h3::before { color: var(--info); }
+.month-nav h2 { padding-left: 0; }
+.note { color: var(--muted); font-size: .85rem; }
+.field-label { letter-spacing: .16em; color: var(--muted); }
+
+/* ---- ボタン / 入力: 物理スイッチ＋コマンド欄 ---- */
+.btn {
+  background: var(--panel-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-weight: 600; letter-spacing: .16em;
+  box-shadow: inset 0 1px 0 rgba(197,208,204,.10), 0 2px 0 rgba(0,0,0,.55);
+  text-shadow: none;
+}
+.btn:hover:not(:disabled) { background: var(--panel-3); box-shadow: inset 0 1px 0 rgba(197,208,204,.12), 0 2px 0 rgba(0,0,0,.55); }
+.btn:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 3px 8px rgba(0,0,0,.6); }
+.btn.primary { border-left: 3px solid var(--info); }
+.btn.go { border-left: 3px solid var(--ok); color: var(--text); }
+.btn.ghost { background: transparent; color: var(--muted); }
+.btn.danger { color: #e0a49e; border-color: #5f3532; }
+input[type="number"], input[type="text"], select, .tag-select {
+  background: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  box-shadow: none;
+  caret-color: var(--ok);
+}
+input:focus, select:focus, .tag-select:focus {
+  outline: 1px solid var(--ok); border-color: var(--ok); box-shadow: none;
+}
+input[type="checkbox"] {
+  border-radius: 2px; background: var(--inset); border: 1px solid var(--border-strong);
+  box-shadow: none;
+}
+input[type="checkbox"]::after {
+  border-radius: 1px; background: var(--panel-3); border: 1px solid var(--border-strong);
+  box-shadow: none;
+}
+input[type="checkbox"]:checked { background: #16241b; box-shadow: inset 3px 0 0 var(--ok); }
+
+/* ---- タイマー ---- */
+.timer-settings {
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 2px;
+  box-shadow: none;
+}
+.timer-settings label { letter-spacing: .18em; color: var(--muted); }
+.timer-settings label::before {
+  border: 1px solid var(--border); border-radius: 1px; background: var(--inset);
+  letter-spacing: .2em; color: var(--muted);
+}
+.timer-settings input { background: var(--inset); border-color: var(--border-strong); box-shadow: none; }
+.timer-ring-wrap {
+  background:
+    repeating-conic-gradient(from -0.9deg, rgba(197,208,204,.5) 0deg 1.8deg, transparent 1.8deg 30deg),
+    repeating-conic-gradient(from -0.35deg, rgba(197,208,204,.26) 0deg .7deg, transparent .7deg 6deg),
+    radial-gradient(circle, #10151a 62%, #161d22 78%, #0c1013 92%);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 0 0 5px #0c1013, 0 0 0 6px var(--border), 0 14px 30px rgba(0,0,0,.55);
+}
+.timer-center {
+  background: radial-gradient(circle, #0c1013 70%, rgba(12,16,19,.94));
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+.phase-label { letter-spacing: .42em; color: var(--ok); }
+.phase-label::before { background: var(--ok); border-radius: 1px; box-shadow: none; }
+.phase-label.break { color: var(--caution); }
+.phase-label.break::before { background: var(--caution); box-shadow: none; }
+#panel-timer:not(.running) .phase-label::before { background: var(--muted); box-shadow: none; }
+.time-label { color: var(--text); letter-spacing: .06em; }
+.session-label {
+  border: 1px solid var(--border); border-radius: 1px;
+  background: var(--inset); color: var(--muted); letter-spacing: .06em;
+}
+.timer-actions .btn::before { border-radius: 1px; box-shadow: none; }
+.timer-actions .btn.primary::before { background: var(--info); }
+.timer-actions .btn.go::before { background: var(--ok); }
+.timer-actions .btn:disabled::before { background: var(--border); }
+.daily-edge-tab, [class*="daily-edge"] {
+  background: var(--panel-2) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-right: none !important;
+  border-radius: 2px 0 0 2px !important;
+  color: var(--text) !important;
+  letter-spacing: .22em;
+  box-shadow: none !important;
+}
+.daily-edge-tab::before { border-radius: 1px; background: var(--caution); box-shadow: none; }
+.daily-count {
+  background: var(--inset); border: 1px solid var(--border);
+  color: var(--caution); border-radius: 1px;
+}
+.ring-bg { stroke: #232d33; }
+.ring-fg { stroke: var(--ok); }
+.ring-fg.break { stroke: var(--caution); }
+
+/* ---- 統計 ---- */
+.summary-card, .progress-stat, .skill-perf-item {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  box-shadow: none;
+}
+.summary-card::before, .progress-stat::before, .skill-perf-item::before {
+  letter-spacing: .22em; color: var(--muted);
+}
+.summary-card .num, .progress-num, .skill-perf-val {
+  background: var(--inset); border: 1px solid var(--border); border-radius: 1px;
+  box-shadow: none; color: var(--text);
+}
+.summary-card .cap, .progress-cap, .skill-perf-key {
+  letter-spacing: .16em; color: var(--muted);
+}
+.filter-row, .day-detail {
+  background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 2px; box-shadow: none;
+}
+.graph-frame {
+  background: var(--inset);
+  border: 1px solid var(--border); border-radius: 2px;
+}
+.graph-yaxis { border-right: 1px solid var(--border-strong); }
+.graph-yaxis .gy-label { color: var(--muted); }
+.graph-grid .grid-line { border-top: 1px solid rgba(41,52,58,.8); }
+.graph-grid .grid-line.base { border-top: 1px solid var(--border-strong); }
+.graph-col .g-label { color: var(--muted); }
+.graph-tooltip {
+  background: var(--panel-2); border: 1px solid var(--border-strong);
+  border-radius: 2px; color: var(--text); box-shadow: 0 8px 20px rgba(0,0,0,.55);
+}
+.calendar {
+  background: var(--inset); border: 1px solid var(--border);
+  border-radius: 2px; box-shadow: none;
+}
+.calendar-head { letter-spacing: .24em; color: var(--muted); }
+.calendar-head .sun { color: var(--warn); }
+.calendar-head .sat { color: var(--info); }
+.cal-cell {
+  background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 2px; color: var(--text); box-shadow: none;
+}
+.cal-cell.today { border-color: var(--caution); box-shadow: inset 0 -3px 0 var(--caution); }
+.cal-cell.selected { background: var(--panel-3); border-color: var(--info); box-shadow: inset 0 -3px 0 var(--info); }
+.record-list li, .tag-manage-list li {
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 2px;
+}
+.tag-chip {
+  background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 1px; color: var(--text); letter-spacing: .1em;
+}
+.tag-chip.selected { border-color: var(--ok); box-shadow: inset 3px 0 0 var(--ok); background: var(--panel-3); }
+
+/* ---- デイリー ---- */
+.task-item { background: var(--panel-2); border: 1px solid var(--border); border-radius: 2px; }
+.task-item.done { border-color: #2c4636; box-shadow: inset 3px 0 0 var(--ok); }
+.task-progress { background: var(--inset); border: 1px solid var(--border); border-radius: 1px; }
+.task-progress-fill { background: var(--ok); }
+
+/* ---- 進捗 ---- */
+.progress-route {
+  background:
+    radial-gradient(1.2px 1.2px at 14% 16%, rgba(197,208,204,.45), transparent 60%),
+    radial-gradient(1px 1px at 82% 10%, rgba(197,208,204,.32), transparent 60%),
+    radial-gradient(1px 1px at 68% 78%, rgba(197,208,204,.28), transparent 60%),
+    linear-gradient(180deg, #0e1317, #0c1013);
+  border: 1px solid var(--border); border-radius: 2px; box-shadow: none;
+}
+.route-line { background: repeating-linear-gradient(180deg, #3a474f 0 6px, transparent 6px 12px); }
+.route-line-fill { background: var(--ok); }
+.route-fade { background: linear-gradient(180deg, transparent, var(--info)); }
+.route-info {
+  background: var(--panel-2);
+  border: 1px solid var(--border); border-left: 3px solid var(--border-strong);
+  border-radius: 2px; box-shadow: none;
+}
+.route-row.next .route-info { border-left-color: var(--info); }
+.route-row.current .route-info { border-left-color: var(--caution); }
+.route-row.reached .route-info { border-left-color: var(--ok); }
+.route-name { letter-spacing: .26em; color: var(--text); }
+.route-status {
+  border-radius: 1px; letter-spacing: .16em;
+  border: 1px solid var(--border); color: var(--muted); background: var(--inset);
+}
+.route-status::before { border-radius: 1px; background: var(--muted); }
+.route-row.next .route-status { color: var(--info); border-color: var(--info); background: var(--inset); }
+.route-row.next .route-status::before { background: var(--info); }
+.route-row.current .route-status { color: var(--caution); border-color: var(--caution); background: var(--inset); }
+.route-row.current .route-status::before { background: var(--caution); }
+.route-row.reached .route-status { color: var(--ok); border-color: #2c4636; background: var(--inset); }
+.route-row.reached .route-status::before { background: var(--ok); }
+.route-desc { color: var(--muted); }
+.route-progress {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 9px, rgba(197,208,204,.14) 9px 10px),
+    var(--inset);
+  border: 1px solid var(--border); border-radius: 1px;
+}
+.route-progress-fill { background: var(--ok); }
+.route-complete { color: var(--caution); letter-spacing: .2em; }
+
+/* ---- 設定 ---- */
+.bg-theme-btn {
+  background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 2px; box-shadow: none;
+}
+.bg-theme-btn:hover:not(:disabled) { border-color: var(--border-strong); }
+.bg-theme-btn.selected { border-color: var(--ok); box-shadow: inset 0 -3px 0 var(--ok); }
+.bg-theme-preview { border-radius: 1px; border-color: var(--border); }
+.bg-theme-name { letter-spacing: .22em; color: var(--text); }
+.bg-theme-status { color: var(--muted); letter-spacing: .1em; }
+.bg-theme-btn.selected .bg-theme-status { color: var(--ok); }
+.switch-row { letter-spacing: .14em; }
+
+/* ---- モーダル ---- */
+.modal-overlay, .skill-popup-overlay { background: rgba(5,7,8,.82); }
+.modal-card { border-radius: 2px; }
+.modal-close {
+  background: var(--panel-2); border: 1px solid var(--border-strong);
+  border-radius: 2px; color: var(--text); box-shadow: none;
+}
+.modal-close:active { transform: translateY(1px); box-shadow: inset 0 3px 8px rgba(0,0,0,.6); }
+.toast {
+  background: var(--panel-2); border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--ok); border-radius: 2px; color: var(--text);
+  letter-spacing: .06em; box-shadow: 0 10px 24px rgba(0,0,0,.55);
+}
+
+/* ---- スキルツリー ---- */
+.skill-status {
+  background: var(--inset); border: 1px solid var(--border);
+  border-radius: 2px;
+}
+.skill-unique-card {
+  background: var(--panel-2); border: 1px solid var(--border);
+  border-left: 3px solid var(--branch, var(--info)); border-radius: 2px;
+  box-shadow: none;
+}
+.skill-unique-name { color: var(--text); letter-spacing: .1em; }
+.skill-unique-effect { color: var(--muted); }
+.skill-legend-item {
+  border: 1px solid var(--border); border-radius: 1px;
+  background: var(--panel-2); letter-spacing: .12em; color: var(--text);
+}
+.skill-legend-item i { border-radius: 1px; box-shadow: none; }
+.skill-viewport {
+  background:
+    linear-gradient(rgba(197,208,204,.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(197,208,204,.03) 1px, transparent 1px),
+    var(--inset);
+  background-size: 36px 36px, 36px 36px, auto;
+  border: 1px solid var(--border); border-radius: 2px;
+  box-shadow: none;
+  scrollbar-color: #29343a #0c1013;
+}
+.skill-sp-fixed {
+  background: var(--panel-2); border: 1px solid var(--caution);
+  border-radius: 1px; color: var(--caution); letter-spacing: .18em;
+  box-shadow: 0 4px 12px rgba(0,0,0,.5);
+}
+.git-column-head { letter-spacing: .2em; color: var(--text); border-bottom: 1px solid var(--border); }
+.git-column-head::after { letter-spacing: .28em; color: var(--muted); }
+.git-column + .git-column { border-left: 1px solid rgba(41,52,58,.7); }
+.git-row { border-bottom: 1px solid rgba(41,52,58,.55); }
+.git-row:hover { background: rgba(197,208,204,.035); }
+.git-row.selected { background: rgba(197,208,204,.05); }
+.git-row-name { letter-spacing: .08em; color: var(--text); }
+.git-row-status { color: var(--muted); }
+.git-row.buyable .git-row-status { color: var(--caution); }
+.git-row.owned .git-row-status { color: var(--ok); }
+.git-dot {
+  background: var(--panel-2); border: 2px solid #3a474f;
+  box-shadow: none;
+}
+.git-dot svg { stroke: var(--muted); }
+.git-dot.unique { border-radius: 2px; }
+.git-row.buyable .git-dot { border-color: var(--caution); box-shadow: 0 0 0 2px rgba(213,163,77,.35); }
+.git-row.owned .git-dot { border-color: var(--ok); background: #16241b; box-shadow: 0 0 0 2px rgba(128,198,154,.25); }
+.git-row.owned .git-dot svg { stroke: var(--ok); }
+.git-row.selected .git-dot { border-color: var(--text); box-shadow: 0 0 0 2px rgba(197,208,204,.3); }
+.git-fan-core {
+  background: var(--panel-2); border: 2px solid var(--border-strong);
+  box-shadow: 0 0 0 3px #0c1013, 0 0 0 4px var(--border);
+}
+.skill-unique-badge {
+  border-radius: 1px; letter-spacing: .16em;
+  background: var(--inset); border: 1px solid var(--caution); color: var(--caution);
+  box-shadow: none;
+}
+.skill-popup-card { background: var(--panel); border-radius: 2px; }
+.skill-popup-meta {
+  background: var(--inset); border: 1px solid var(--border);
+  border-radius: 2px; box-shadow: none;
+}
+.skill-popup-meta dt { letter-spacing: .16em; color: var(--muted); }
+.skill-popup-reason { color: var(--warn); }
+.skill-detail-next { color: var(--info); }
+.skill-refund {
+  background: var(--panel-2); border: 1px solid var(--caution);
+  border-left: 3px solid var(--caution); border-radius: 2px; color: var(--text);
+}
+.skill-summary { letter-spacing: .08em; }
+
+/* ---- 操作ログ / コマンド入力 ---- */
+.term-log {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 12px 16px 10px;
+}
+.term-head {
+  display: flex; justify-content: space-between; gap: 12px;
+  font-size: .62rem; letter-spacing: .24em; color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 7px; margin-bottom: 9px;
+}
+.term-clock { font-variant-numeric: tabular-nums; color: var(--muted); }
+.term-lines {
+  font-size: .82rem; line-height: 1.7; color: var(--text);
+  font-variant-numeric: tabular-nums;
+  overflow-x: auto; white-space: nowrap;
+  padding-bottom: 4px;
+}
+.term-line { min-height: 1.7em; }
+.term-line.term-cmd { color: var(--ok); }
+.term-line.term-err { color: var(--warn); }
+.term-form {
+  display: flex; align-items: center; gap: 9px;
+  border-top: 1px solid var(--border);
+  padding-top: 9px; margin-top: 4px;
+}
+.term-prompt { color: var(--ok); font-size: .85rem; letter-spacing: .04em; white-space: nowrap; }
+.term-form input {
+  flex: 1; min-width: 0;
+  background: transparent; border: none; outline: none;
+  color: var(--text); font-family: var(--font-mono); font-size: .9rem;
+  caret-color: var(--ok);
+  padding: 2px 0;
+}
+.term-form input:focus { outline: none; border: none; }
+.term-form input::placeholder { color: var(--muted); opacity: .65; }
+.term-hint {
+  margin: 7px 0 2px; font-size: .68rem; letter-spacing: .08em; color: var(--muted);
+  overflow-x: auto; white-space: nowrap;
+}
+
+/* ---- 性能維持 ---- */
+.tabs button.active, .daily-edge-tab, .xp-fill::after,
+.timer-ring-wrap::before, .timer-ring-wrap::after,
+.git-fan-edge, .git-row.buyable .git-dot, .route-pulse { animation: none !important; }
+.panel, .player-card, .tabs, .modal-card, .cal-cell, .task-item,
+.tag-chip, .summary-card, .progress-stat, .modal-overlay,
+.skill-popup-overlay, .term-log {
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before { animation: none; }
+}
+
+/* ---- モバイル: 縦積み ---- */
+@media (max-width: 820px) {
+  .wrap {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 42px 12px calc(36px + env(safe-area-inset-bottom));
+    row-gap: 10px;
+  }
+  .topbar, .sysbar, .tabs, .panel, .term-log { grid-column: 1; grid-row: auto; }
+  .tabs {
+    position: static;
+    flex-direction: row; gap: 4px; padding: 4px;
+  }
+  .tabs::before { display: none; }
+  .tabs button {
+    flex: 1; justify-content: center; gap: 5px;
+    padding: 9px 2px; font-size: .85rem; letter-spacing: .1em;
+    border: 1px solid var(--border); background: var(--panel-2);
+  }
+  .tabs button::before, .tabs button::after { display: none; }
+  .tabs button.active { box-shadow: inset 0 -3px 0 var(--ok); }
+  .panel { padding: 18px 14px 20px; }
+  .panel::before { display: none; }
+  .topbar { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .topbar h1 { font-size: 1.3rem; padding-left: 0; }
+  .topbar h1::after { letter-spacing: .16em; }
+  .player-card { width: 100%; min-width: 0; }
+  .sysbar { gap: 4px 14px; font-size: .66rem; letter-spacing: .12em; }
+  .month-summary { grid-template-columns: repeat(2, 1fr); }
+  .skill-perf-val { font-size: 1.2rem; }
+  .git-column-head { font-size: .72rem; letter-spacing: .04em; }
+  .term-lines { font-size: .76rem; }
+}
+
+/* ---- v38 背景: 画像廃止 → CSS宇宙背景（テーマ別色調） ----
+   窓の外に天体の縁（リム）と大気の光、星屑が見える構図。
+   解像度に依存せず鮮明。動きはtransformのみの緩やかなドリフト。 */
+:root {
+  --theme-color: #3a7bd5;
+  --theme-color2: #7db3e8;
+}
+body::before {
+  inset: 8px;
+  background-image:
+    /* 天体の縁: 右上から覗く大きな円弧＋大気のリムライト */
+    radial-gradient(circle at 86% -34%, var(--theme-color2) 0, var(--theme-color) 40%, rgba(0,0,0,0) 41.5%),
+    radial-gradient(circle at 86% -34%, transparent 40.5%, color-mix(in srgb, var(--theme-color2) 55%, transparent) 42%, transparent 46%),
+    /* 星雲の色調（左下） */
+    radial-gradient(ellipse 70% 52% at 8% 108%, color-mix(in srgb, var(--theme-color) 34%, transparent), transparent 68%),
+    radial-gradient(ellipse 46% 36% at 96% 88%, color-mix(in srgb, var(--theme-color) 18%, transparent), transparent 70%),
+    /* 星屑（2層タイル、静止） */
+    radial-gradient(1.3px 1.3px at 24px 38px, rgba(255,255,255,.92), transparent 60%),
+    radial-gradient(1px 1px at 148px 96px, rgba(220,235,255,.8), transparent 60%),
+    radial-gradient(1px 1px at 236px 44px, rgba(255,255,255,.66), transparent 60%),
+    radial-gradient(1.5px 1.5px at 84px 188px, rgba(255,242,214,.78), transparent 60%),
+    radial-gradient(1px 1px at 292px 216px, rgba(255,255,255,.6), transparent 60%),
+    radial-gradient(1px 1px at 56px 128px, rgba(255,255,255,.55), transparent 60%),
+    radial-gradient(1.1px 1.1px at 196px 158px, rgba(210,228,255,.7), transparent 60%),
+    /* ベース: テーマ色を僅かに含むほぼ黒 */
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--theme-color) 13%, #090b0d),
+      #090b0d 58%,
+      color-mix(in srgb, var(--theme-color) 9%, #07090b));
+  background-size:
+    auto, auto, auto, auto,
+    340px 260px, 340px 260px, 340px 260px, 340px 260px,
+    340px 260px, 340px 260px, 340px 260px,
+    auto;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat,
+    repeat, repeat, repeat, repeat, repeat, repeat, repeat, no-repeat;
+  opacity: 1;
+  transform: scale(1.03);
+  animation: themeDrift 140s ease-in-out infinite alternate;
+  will-change: transform;
+}
+html::before { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  body::before { animation: none; }
+}
+
+/* v38 背景調整: 天体は窓の隅に覗く暗い縁に留め、文字面を邪魔しない */
+body::before {
+  background-image:
+    radial-gradient(circle 360px at 94% -150px,
+      color-mix(in srgb, var(--theme-color2) 34%, #05070a) 0,
+      color-mix(in srgb, var(--theme-color) 30%, #05070a) 66%,
+      transparent 69%),
+    radial-gradient(circle 360px at 94% -150px,
+      transparent 67%,
+      color-mix(in srgb, var(--theme-color2) 42%, transparent) 69.5%,
+      transparent 73%),
+    radial-gradient(ellipse 64% 46% at 6% 110%, color-mix(in srgb, var(--theme-color) 22%, transparent), transparent 68%),
+    radial-gradient(ellipse 42% 32% at 98% 92%, color-mix(in srgb, var(--theme-color) 12%, transparent), transparent 70%),
+    radial-gradient(1.3px 1.3px at 24px 38px, rgba(255,255,255,.92), transparent 60%),
+    radial-gradient(1px 1px at 148px 96px, rgba(220,235,255,.8), transparent 60%),
+    radial-gradient(1px 1px at 236px 44px, rgba(255,255,255,.66), transparent 60%),
+    radial-gradient(1.5px 1.5px at 84px 188px, rgba(255,242,214,.78), transparent 60%),
+    radial-gradient(1px 1px at 292px 216px, rgba(255,255,255,.6), transparent 60%),
+    radial-gradient(1px 1px at 56px 128px, rgba(255,255,255,.55), transparent 60%),
+    radial-gradient(1.1px 1.1px at 196px 158px, rgba(210,228,255,.7), transparent 60%),
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--theme-color) 10%, #090b0d),
+      #090b0d 58%,
+      color-mix(in srgb, var(--theme-color) 7%, #07090b));
+}
+
+/* v38 旧レイヤーの発光残りを除去 */
+.task-item.done {
+  background: #14201a;
+  border-color: #2c4636;
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+.task-check { border: 1px solid var(--border-strong); border-radius: 2px; color: #0c1013; }
+.task-item.done .task-check {
+  background: var(--ok); border-color: var(--ok); box-shadow: none; animation: none;
+}
+.task-item.done .task-title {
+  color: var(--text); text-decoration: line-through;
+  text-decoration-color: var(--ok); text-decoration-thickness: 1px;
+}
+.task-done-chip {
+  border-radius: 1px; background: transparent; color: var(--ok);
+  border: 1px solid var(--ok); font-weight: 600; letter-spacing: .14em;
+  box-shadow: none; padding: 0 7px;
+}
+.task-item.done .task-progress-fill { background: var(--ok); }
+.task-xp { color: var(--ok); }
+.tag-select option { background: #111619; color: #c5d0cc; }
+.celebration-emoji { filter: none; }
+.celebration-art { filter: none; }
+.celebration-sp strong { color: var(--caution); text-shadow: none; }

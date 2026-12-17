@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Stardy | 勉強管理アプリ</title>
   <meta name="description" content="ポモドーロタイマーと学習記録、デイリーで勉強を続けるためのアプリ">
-  <meta name="theme-color" content="#05071c">
+  <meta name="theme-color" content="#090B0D">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stardy">
-  <link rel="stylesheet" href="style.css?v=37">
+  <link rel="stylesheet" href="style.css?v=38">
 </head>
 <body>
   <div id="windowTarget" class="window-target" aria-hidden="true"></div>
@@ -33,6 +33,13 @@
         <span id="xpLabel" class="xp-label">0 / 60 XP</span>
       </button>
     </header>
+
+    <div class="sysbar" aria-label="システム状態">
+      <span>SYSTEM STATUS: <b id="sysState">STANDBY</b></span>
+      <span>DATA: LOCAL</span>
+      <span id="sysNet">NET: --</span>
+      <span id="sysClock" class="sysbar-clock">--:--:--</span>
+    </div>
 
     <nav class="tabs" aria-label="メニュー">
       <button type="button" data-tab="timer" class="active">
@@ -168,6 +175,21 @@
     </section>
 
 
+    <!-- 操作ログ / コマンド入力（実データ・実機能と連動） -->
+    <section class="term-log" aria-label="操作ログとコマンド入力">
+      <div class="term-head">
+        <span>OPERATION LOG · LOG-05</span>
+        <span id="termClock" class="term-clock">--:--:--</span>
+      </div>
+      <div id="termLines" class="term-lines" aria-live="polite"></div>
+      <form id="termForm" class="term-form">
+        <label for="termInput" class="term-prompt">crew@stardy:~$</label>
+        <input id="termInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
+               placeholder="help" aria-label="コマンド入力。helpで一覧を表示">
+      </form>
+      <p class="term-hint">commands: help / status / timer / stats / progress / settings / start / pause / daily / skills / clear</p>
+    </section>
+
     <!-- デイリーポップアップ -->
     <div id="dailyModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="dailyTitle">
       <div class="modal-card">
@@ -245,6 +267,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=37"></script>
+  <script src="app.js?v=38"></script>
 </body>
 </html>

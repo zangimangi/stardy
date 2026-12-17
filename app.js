@@ -195,9 +195,9 @@ const ALL_CLEAR_BONUS_XP = 20;
    到達可能にするためのバランス）。XP倍率は連続ボーナス込みでも×2.5で頭打ち。
    効果は skillEffects() に集約し、XP付与・距離計算・デイリー数に実際に反映する。 */
 const SKILL_BRANCHES = [
-  { id: "base", name: "基礎性能上昇", icon: "gauge", color: "#78a9c8", desc: "基礎スピードを指数的に引き上げる" },
-  { id: "session", name: "セッションブースト", icon: "repeat", color: "#d9a441", desc: "繰り返し記録するほど速くなる" },
-  { id: "continuity", name: "連続時間ブースト", icon: "flame", color: "#72b58a", desc: "長く・続けて勉強するほど速くなる" },
+  { id: "base", name: "基礎性能上昇", icon: "gauge", color: "#8aa8a0", desc: "基礎スピードを指数的に引き上げる" },
+  { id: "session", name: "セッションブースト", icon: "repeat", color: "#d5a34d", desc: "繰り返し記録するほど速くなる" },
+  { id: "continuity", name: "連続時間ブースト", icon: "flame", color: "#80c69a", desc: "長く・続けて勉強するほど速くなる" },
 ];
 /* slot: s1〜s10=本線、a1/a2・b1/b2・c1/c2=支線。座標は skillNodePos() で決める。
    基礎スキルは最大Lv.5で、Lv.5まで上げ切らないと次のスキルへ進めない。
@@ -522,9 +522,10 @@ function applyBgTheme() {
   let id = selected === "auto" ? nextDestination().id : selected;
   if (selected !== "auto" && !bgThemeUnlocked(id)) id = "earth";
   document.body.dataset.bgTheme = id;
-  const img = window.BG_THEME_IMAGES && window.BG_THEME_IMAGES[id];
-  if (img) document.body.style.setProperty("--theme-image", `url("${img}")`);
-  else document.body.style.removeProperty("--theme-image");
+  // v38: 背景は画像ではなくCSSの宇宙背景。テーマ天体の色をCSS変数で渡す。
+  const themePlace = BG_THEMES.find((p) => p.id === id) || START_PLACE;
+  document.body.style.setProperty("--theme-color", themePlace.color);
+  document.body.style.setProperty("--theme-color2", themePlace.color2);
   const label = document.getElementById("windowTarget");
   if (label) {
     const place = BG_THEMES.find((p) => p.id === id);
@@ -532,19 +533,9 @@ function applyBgTheme() {
   }
   return selected;
 }
-let bgThemeImagesRequested = false;
-function loadBgThemeImages() {
-  if (bgThemeImagesRequested || window.BG_THEME_IMAGES) return;
-  bgThemeImagesRequested = true;
-  const script = document.createElement("script");
-  script.src = "bg-themes.js?v=37";
-  script.onload = () => {
-    applyBgTheme(); renderBgThemes();
-  };
-  document.head.appendChild(script);
-}
-if ("requestIdleCallback" in window) requestIdleCallback(loadBgThemeImages, { timeout: 2500 });
-else window.addEventListener("load", () => setTimeout(loadBgThemeImages, 400));
+/* v38: 背景テーマ画像（720px・約294KBのbase64埋め込み）は廃止し、
+   CSSグラデーション＋星屑の宇宙背景に置換。解像度に依存せず鮮明で、
+   容量ゼロ・遅延読み込み不要。テーマごとの色調で識別する。 */
 function renderBgThemes() {
   const current = applyBgTheme();
   const list = document.getElementById("bgThemeList");
@@ -553,23 +544,27 @@ function renderBgThemes() {
   const autoBtn = `<button type="button" class="bg-theme-btn ${current === "auto" ? "selected" : ""}"
       data-bg-theme="auto" aria-pressed="${current === "auto"}" aria-label="背景テーマ 自動（次の目的地 ${esc(autoPlace.name)}）">
     <span class="bg-theme-preview" style="background:
-      radial-gradient(circle at 78% 118%, ${autoPlace.color2} 0, ${autoPlace.color} 42%, transparent 43%),
-      radial-gradient(ellipse at 18% 0%, ${autoPlace.color}55, transparent 60%),
-      linear-gradient(180deg, #070b26, #04061a)"></span>
+      radial-gradient(1px 1px at 22% 30%, rgba(255,255,255,.9), transparent 60%),
+      radial-gradient(1px 1px at 64% 18%, rgba(255,255,255,.7), transparent 60%),
+      radial-gradient(circle at 82% -30%, ${autoPlace.color2} 0, ${autoPlace.color} 46%, transparent 47.5%),
+      radial-gradient(ellipse at 12% 108%, ${autoPlace.color}66, transparent 62%),
+      linear-gradient(180deg, #0a0e12, #07090b)"></span>
     <span class="bg-theme-name">自動</span>
     <span class="bg-theme-status">${current === "auto" ? "選択中" : `次の目的地 ${esc(autoPlace.name)}`}</span>
   </button>`;
   list.innerHTML = autoBtn + BG_THEMES.map((p) => {
     const unlocked = bgThemeUnlocked(p.id);
     const selected = current === p.id;
-    const previewImg = window.BG_THEME_IMAGES && window.BG_THEME_IMAGES[p.id];
     return `<button type="button" class="bg-theme-btn ${selected ? "selected" : ""} ${unlocked ? "" : "locked"}"
         data-bg-theme="${p.id}" ${unlocked ? "" : "disabled"}
         aria-pressed="${selected}" aria-label="背景テーマ ${esc(p.name)}${unlocked ? "" : "（未到達）"}">
-      <span class="bg-theme-preview" style="background:${previewImg ? `url('${previewImg}') center/cover` : `
-        radial-gradient(circle at 78% 118%, ${p.color2} 0, ${p.color} 42%, transparent 43%),
-        radial-gradient(ellipse at 18% 0%, ${p.color}55, transparent 60%),
-        linear-gradient(180deg, #070b26, #04061a)`}">
+      <span class="bg-theme-preview" style="background:
+        radial-gradient(1px 1px at 22% 30%, rgba(255,255,255,.9), transparent 60%),
+        radial-gradient(1px 1px at 64% 18%, rgba(255,255,255,.7), transparent 60%),
+        radial-gradient(1.2px 1.2px at 40% 62%, rgba(255,255,255,.6), transparent 60%),
+        radial-gradient(circle at 82% -30%, ${p.color2} 0, ${p.color} 46%, transparent 47.5%),
+        radial-gradient(ellipse at 12% 108%, ${p.color}66, transparent 62%),
+        linear-gradient(180deg, #0a0e12, #07090b)">
         ${unlocked ? "" : `<svg class="bg-theme-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`}
       </span>
       <span class="bg-theme-name">${esc(p.name)}</span>
@@ -1359,6 +1354,7 @@ function renderTimer() {
     `このセッションの集中 ${formatDuration(sessionFocusTotal())}` +
     (timer.cycles > 0 ? `（${timer.cycles}サイクル完了）` : "");
   document.getElementById("startPauseBtn").textContent = timer.running ? "一時停止" : (timer.started ? "再開" : "スタート");
+  if (typeof renderSysbar === "function") renderSysbar();
   document.getElementById("finishBtn").disabled = !timer.started;
   document.title = timer.running
     ? `${document.getElementById("timeLabel").textContent} ${timer.phase === "focus" ? "集中" : "休憩"} | Stardy`
@@ -1887,6 +1883,117 @@ document.querySelectorAll(".tabs button").forEach((btn) => {
   });
 });
 
+
+/* ---------- ターミナル: 操作ログ / コマンド入力（v38） ----------
+   表示はすべて実データ。コマンドは既存機能を実際に実行する。 */
+const termHistory = [];
+function termNow() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+function timerStateWord() {
+  if (timer.running) return timer.phase === "focus" ? "ACTIVE/FOCUS" : "ACTIVE/BREAK";
+  return timer.started ? "PAUSED" : "STANDBY";
+}
+function renderTermLog() {
+  const box = document.getElementById("termLines");
+  if (!box) return;
+  const info = levelInfo(state.game.xp);
+  const today = todayStr();
+  const todayMin = Math.floor(totalSecOn(today) / 60);
+  const sessions = recordsOn(today).length;
+  const tasks = dailyTasksFor(today);
+  const done = tasks.filter((t) => isTaskDone(today, t.id)).length;
+  const dist = distanceKm();
+  const cur = currentPlace(dist);
+  const next = nextPlace(dist);
+  const nextLine = next
+    ? `position=${cur.name} next=${next.name} remain=${fmtKm(next.km - dist)} (~${fmtNum(remainingStudyMinutes(next.km - dist))}m study)`
+    : `position=${cur.name} next=-- (final destination reached)`;
+  const lines = [
+    `[${termNow()}] stardy sys-01 · data=localStorage records=${state.records.length}`,
+    `> status`,
+    `  level=Lv.${info.level} xp=${fmtXp(info.inLevel)}/${XP_PER_LEVEL} sp=${availableSp()} streak=${streakDays()}d`,
+    `  today=${todayMin}m sessions=${sessions} daily=${done}/${tasks.length}`,
+    `  ${nextLine}`,
+    `  timer=${timerStateWord()} focus=${state.settings.focusMin}m break=${state.settings.breakMin}m`,
+    ...termHistory.slice(-6),
+  ];
+  box.innerHTML = lines.map((l) => {
+    const cls = l.startsWith(">") || l.startsWith("$") ? "term-cmd"
+      : l.includes("error") ? "term-err" : "";
+    return `<div class="term-line ${cls}">${esc(l)}</div>`;
+  }).join("");
+}
+function termPush(line) { termHistory.push(line); renderTermLog(); }
+function runTermCommand(raw) {
+  const cmd = raw.trim().toLowerCase();
+  if (!cmd) return;
+  termHistory.push(`$ ${cmd}`);
+  const tabBtn = (name) => document.querySelector(`.tabs button[data-tab="${name}"]`);
+  switch (cmd) {
+    case "help":
+      termPush("  help/status: この一覧と状態表示 · timer/stats/progress/settings: タブ切替");
+      termPush("  start/pause: タイマー操作 · daily: デイリー · skills: スキルツリー · clear: ログ消去");
+      break;
+    case "status":
+      termPush(`  ok · ${timerStateWord()} · ${termNow()}`);
+      break;
+    case "timer": case "stats": case "progress": case "settings":
+      tabBtn(cmd).click();
+      termPush(`  module=${cmd} active`);
+      break;
+    case "start":
+      if (timer.running) termPush("  error: timer already running");
+      else { document.getElementById("startPauseBtn").click(); termPush("  timer started"); }
+      break;
+    case "pause":
+      if (!timer.running) termPush("  error: timer not running");
+      else { document.getElementById("startPauseBtn").click(); termPush("  timer paused"); }
+      break;
+    case "daily":
+      document.getElementById("dailyOpenBtn").click();
+      termPush("  daily opened");
+      break;
+    case "skills":
+      openSkillTree();
+      termPush("  skill tree opened");
+      break;
+    case "clear":
+      termHistory.length = 0;
+      renderTermLog();
+      break;
+    default:
+      termPush(`  error: unknown command "${cmd}" (try: help)`);
+  }
+}
+document.getElementById("termForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const input = document.getElementById("termInput");
+  runTermCommand(input.value);
+  input.value = "";
+});
+function renderSysbar() {
+  const clock = termNow();
+  const sc = document.getElementById("sysClock");
+  if (sc) sc.textContent = clock;
+  const tc = document.getElementById("termClock");
+  if (tc) tc.textContent = clock;
+  const net = document.getElementById("sysNet");
+  if (net) net.textContent = `NET: ${navigator.onLine ? "ONLINE" : "OFFLINE"}`;
+  const st = document.getElementById("sysState");
+  if (st) {
+    const word = timerStateWord();
+    if (st.textContent !== word) st.textContent = word;
+    st.classList.toggle("active", timer.running);
+  }
+}
+window.addEventListener("online", renderSysbar);
+window.addEventListener("offline", renderSysbar);
+setInterval(renderSysbar, 1000);
+renderSysbar();
+
 /* ---------- 初期化 ---------- */
 function renderAll() {
   renderBgThemes();
@@ -1895,6 +2002,7 @@ function renderAll() {
   renderDaily();
   renderProgress();
   renderTimer();
+  renderTermLog();
 }
 
 bindMinuteInput("focusMin", "focusMin");
