@@ -1,6 +1,6 @@
 "use strict";
 
-/* 星間スタディ航路: ポモドーロ + 学習記録 + デイリー（候補50個から日替わり3つ）+ レベル特典
+/* Stardy: ポモドーロ + 学習記録 + デイリー（自動判定候補から日替わり3つ）+ レベル称号
    データは localStorage の単一JSON (study-quest-v1) に集約して保存する。 */
 
 const STORAGE_KEY = "study-quest-v1";
@@ -13,24 +13,24 @@ function uid() {
 function defaultState() {
   return {
     version: 1,
-    settings: { focusMin: 25, breakMin: 5, theme: "light", sound: true, planetTheme: "auto" },
+    settings: { focusMin: 25, breakMin: 5, sound: true },
     tags: [], // デフォルトタグなし。設定または記録時に追加する
     selectedTagId: null,
     records: [], // {id, date, tagId, durationSec, cycles, endedAt}
     taskLogs: {}, // {"YYYY-MM-DD": {candidateId: true}}
     dailyBonus: {}, // {"YYYY-MM-DD": true} 全達成ボーナス付与済みの日
-    badges: {}, // {badgeId: "YYYY-MM-DD"} 獲得日
-    badgesInitialized: true, // 既存データへの遡り付与が済んだか（初回の通知洪水防止）
+    legacyDefaultTagsRemoved: false, // 旧版デフォルトタグの自動除去を一度だけ行うためのフラグ
     game: {
       xp: 0,
-      maxLevel: 1, // 到達した最高レベル（称号・テーマ解放の基準）
-      accent: "default",
+      maxLevel: 1, // 到達した最高レベル（称号の基準）
       maxDistanceKm: null, // 到達判定済みの最大距離(km)。初回/移行時は現在値で初期化しお祝いは出さない
     },
   };
 }
 
+let migrationApplied = false;
 let state = loadState();
+if (migrationApplied) save(); // 移行結果（旧デフォルトタグ除去）を保存する
 
 function loadState() {
   try {
@@ -47,15 +47,26 @@ function loadState() {
       records: Array.isArray(parsed.records) ? parsed.records : [],
       taskLogs: parsed.taskLogs && typeof parsed.taskLogs === "object" ? parsed.taskLogs : {},
       dailyBonus: parsed.dailyBonus && typeof parsed.dailyBonus === "object" ? parsed.dailyBonus : {},
-      badges: parsed.badges && typeof parsed.badges === "object" ? parsed.badges : {},
-      badgesInitialized: parsed.badgesInitialized !== undefined
-        ? !!parsed.badgesInitialized
-        : parsed.badges !== undefined,
+      legacyDefaultTagsRemoved: !!parsed.legacyDefaultTagsRemoved,
     };
     delete result.tasks; // 旧仕様（手動タスク一覧）は使わない
     delete result.dailyOverrides;
     delete result.game.rerollTickets;
     delete result.game.rerollGranted;
+    delete result.settings.theme; // テーマ切替は廃止（固定デザイン）
+    delete result.settings.planetTheme; // 到達テーマ色変更は廃止
+    delete result.game.accent; // アクセントカラー特典は廃止
+    delete result.badges; // バッジは廃止（旧JSONにあっても読み込みは壊れない）
+    delete result.badgesInitialized;
+    // 旧版で入っていたデフォルトタグのうち、記録に使われていないものだけを一度だけ取り除く。
+    // ユーザーが作成・使用中のタグ（記録のあるタグ）や記録自体は消さない。
+    if (!result.legacyDefaultTagsRemoved) {
+      const legacyNames = new Set(["資格勉強", "語学", "プログラミング", "読書", "その他", "読書・その他"]);
+      const usedTagIds = new Set(result.records.map((r) => r.tagId).filter(Boolean));
+      result.tags = result.tags.filter((t) => !(legacyNames.has(t.name) && !usedTagIds.has(t.id)));
+      result.legacyDefaultTagsRemoved = true;
+      migrationApplied = true;
+    }
     return result;
   } catch (e) {
     return defaultState();
@@ -131,19 +142,11 @@ const TITLES = [
   { level: 16, name: "学びの賢者" },
   { level: 20, name: "伝説の学習者" },
 ];
-const ACCENTS = [
-  { id: "default", name: "スタンダード", level: 1, swatch: "#2b2f6e" },
-  { id: "forest", name: "森のグリーン", level: 2, swatch: "#2f6b4f" },
-  { id: "sakura", name: "桜ピンク", level: 4, swatch: "#b5527a" },
-  { id: "night", name: "夜空ブルー", level: 6, swatch: "#1d3557" },
-  { id: "sunset", name: "夕焼けオレンジ", level: 9, swatch: "#9a4a1f" },
-  { id: "gold", name: "黄金", level: 12, swatch: "#8a6d1f" },
-];
 const ALL_CLEAR_BONUS_XP = 20;
 
 /* ---------- 星間航路：距離システム ----------
-   勉強1分 = 1km（実距離）。東京を出発し、日本の都市→世界の都市・国→宇宙へ進む。
-   距離は東京からの直線距離／地球からの平均距離の概数（km）。順序は距離の昇順。 */
+   勉強1分 = 1km（実距離）。地球を出発し、ISS→月→太陽系の天体へ進む。
+   距離は地球からの平均距離の概数（km）。順序は距離の昇順。 */
 const START_PLACE = { id: "earth", name: "地球", km: 0, realKm: 0, color: "#3a7bd5", color2: "#7db3e8", desc: "出発地点", area: "宇宙" };
 const DESTINATIONS = [
   { id: "iss",     name: "ISS",    km: 400,   realKm: 400,        color: "#9fd8e8", color2: "#e8f6ff", desc: "国際宇宙ステーション", area: "宇宙" },
@@ -201,33 +204,12 @@ function syncPlaces(celebrate) {
   }
 }
 function showPlaceCelebration(place, count) {
-  document.getElementById("celebrationEmoji").textContent = place.area === "宇宙" ? "🪐" : "🚀";
+  document.getElementById("celebrationEmoji").textContent = "🪐";
   document.getElementById("celebrationTitle").textContent = `${place.name}に到達！`;
   document.getElementById("celebrationBody").innerHTML =
     `<p>地球から ${fmtKm(distanceKm())}（勉強 ${fmtNum(totalStudyMinutes())}分）進んで、${esc(place.name)}（${esc(place.desc)}）に到達しました。</p>` +
-    `<p class="note">テーマが${esc(place.name)}の色に変わりました（設定で変更できます）。</p>` +
     (count > 1 ? `<p class="note">一度に${count}か所に到達しました！</p>` : "");
   document.getElementById("celebrationModal").classList.remove("hidden");
-}
-function applyPlaceTheme() {
-  const mode = state.settings.planetTheme || "auto";
-  let place = null;
-  if (mode === "auto") place = currentPlace(distanceKm());
-  else if (mode !== "off") {
-    const found = [START_PLACE, ...DESTINATIONS].find((p) => p.id === mode || (mode === "tokyo" && p.id === "earth"));
-    if (found && (found.id === "earth" || reachedPlaces().some((p) => p.id === found.id))) place = found;
-    else place = currentPlace(distanceKm());
-  }
-  const root = document.documentElement;
-  if (place) {
-    root.dataset.planet = place.id;
-    root.style.setProperty("--primary", place.color);
-    root.style.setProperty("--accent", place.color2);
-  } else {
-    delete root.dataset.planet;
-    root.style.removeProperty("--primary");
-    root.style.removeProperty("--accent");
-  }
 }
 function placeListHtml(dist, cur, reached) {
   return DESTINATIONS.map((p) => {
@@ -242,18 +224,24 @@ function placeListHtml(dist, cur, reached) {
   }).join("");
 }
 
-/* 進捗タブ：航路マップ（主要地点を対数スケールで配置し、現在地マーカーを移動） */
-const MAP_PLACE_IDS = ["earth", "iss", "moon", "venus", "mars", "mercury", "sun", "jupiter", "saturn", "uranus", "neptune"];
-const MAP_MIN_KM = 400, MAP_MAX_KM = 4350000000;
-function placeMapX(km) {
-  const lo = Math.log10(MAP_MIN_KM), hi = Math.log10(MAP_MAX_KM);
-  return 92 + ((Math.log10(Math.max(km, MAP_MIN_KM)) - lo) / (hi - lo)) * 556; // 92..648
-}
-function distanceMapX(dist) {
-  if (dist <= 0) return 44;
-  if (dist < MAP_MIN_KM) return 44 + (dist / MAP_MIN_KM) * (placeMapX(MAP_MIN_KM) - 44);
-  if (dist >= MAP_MAX_KM) return 676;
-  return placeMapX(dist);
+/* 進捗タブ：太陽系ビジュアル（楕円軌道・遠近・球体グラデーションで立体的に表現）
+   配置は太陽系の図として見やすく手調整し、惑星・ラベルが重ならないようにしている。
+   到達順（実距離順）は目的地リスト側で示す。 */
+const SOLAR_LAYOUT = {
+  // id: [軌道rx, 角度deg, 半径]（太陽中心 380,240 / ry = rx*0.40）
+  mercury: [74, 200, 7],
+  venus: [110, 300, 11],
+  earth: [148, 145, 12],
+  mars: [188, 20, 9],
+  jupiter: [232, 190, 20],
+  saturn: [272, 340, 16],
+  uranus: [310, 130, 13],
+  neptune: [345, 35, 13],
+};
+function solarPos(id) {
+  const [rx, deg] = SOLAR_LAYOUT[id];
+  const rad = (deg * Math.PI) / 180;
+  return { x: 380 + rx * Math.cos(rad), y: 240 + rx * 0.40 * Math.sin(rad), rx };
 }
 function renderProgress() {
   const dist = distanceKm();
@@ -264,151 +252,142 @@ function renderProgress() {
     `<div class="progress-stat"><span class="progress-num">${fmtKm(dist)}</span><span class="progress-cap">地球からの距離（累計勉強 ${fmtNum(totalStudyMinutes())}分）</span></div>` +
     `<div class="progress-stat"><span class="progress-num">${esc(cur.name)}</span><span class="progress-cap">現在地（${esc(cur.desc)}）</span></div>` +
     `<div class="progress-stat"><span class="progress-num">${next ? `あと${fmtKm(next.km - dist)}` : "到達完了"}</span><span class="progress-cap">${next ? `次の目的地：${esc(next.name)}（勉強 ${fmtNum(next.km - dist)}分）` : "全目的地到達"}</span></div>`;
-  const W = 720, H = 360;
-  const bodies = MAP_PLACE_IDS.map((id) => [START_PLACE, ...DESTINATIONS].find((p) => p.id === id));
-  const pts = bodies.map((p, i) => ({
-    p,
-    x: p.id === "earth" ? 44 : placeMapX(p.km),
-    y: i % 2 === 0 ? 218 : 128,
-    r: p.id === "sun" ? 30 : p.id === "jupiter" ? 24 : p.id === "earth" ? 18 : 16,
-  }));
-  let seed = 42;
+  const W = 760, H = 480, CX = 380, CY = 240;
+  const all = [START_PLACE, ...DESTINATIONS];
+  const byId = (id) => all.find((p) => p.id === id);
+  // 星空（奥行き: 小さく暗い星〜大きく明るい星）
+  let seed = 987654321;
   const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
   let stars = "";
-  for (let i = 0; i < 90; i += 1) {
-    stars += `<circle cx="${(rand() * W).toFixed(1)}" cy="${(rand() * H).toFixed(1)}" r="${(rand() * 1.5 + 0.5).toFixed(1)}" class="map-star" opacity="${(rand() * 0.7 + 0.25).toFixed(2)}"/>`;
+  for (let i = 0; i < 170; i += 1) {
+    const depth = rand();
+    stars += `<circle cx="${(rand() * W).toFixed(1)}" cy="${(rand() * H).toFixed(1)}" r="${(0.5 + depth * 1.5).toFixed(2)}" class="map-star${depth > 0.86 ? " twinkle" : ""}" opacity="${(0.25 + depth * 0.7).toFixed(2)}"${depth > 0.86 ? ` style="animation-delay:${(rand() * 3).toFixed(1)}s"` : ""}/>`;
   }
-  const pathD = pts.map((pt, i) => `${i === 0 ? "M" : "L"} ${pt.x.toFixed(1)} ${pt.y}`).join(" ");
-  const markerX = distanceMapX(dist);
-  let markerY = pts[0].y;
-  for (let i = 1; i < pts.length; i += 1) {
-    if (markerX <= pts[i].x) {
-      const t = (markerX - pts[i - 1].x) / Math.max(1, pts[i].x - pts[i - 1].x);
-      markerY = pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t;
-      break;
-    }
-    markerY = pts[i].y;
+  // 楕円軌道（手前が明るく、奥が暗いグラデーションで奥行きを出す）
+  const orbits = Object.entries(SOLAR_LAYOUT).map(([id, [rx]]) => {
+    const p = byId(id);
+    const isNextOrbit = next && next.id === id;
+    return `<ellipse cx="${CX}" cy="${CY}" rx="${rx}" ry="${(rx * 0.40).toFixed(1)}" class="orbit${isNextOrbit ? " orbit-next" : ""}" stroke="url(#orbitGrad)"/>` +
+      (id === "earth" ? `<ellipse cx="${CX}" cy="${CY}" rx="${rx}" ry="${(rx * 0.40).toFixed(1)}" class="orbit-route"/>` : "");
+  }).join("");
+  // 天体の描画データ
+  const earthPos = solarPos("earth");
+  const bodies = [];
+  for (const [id, [, , r]] of Object.entries(SOLAR_LAYOUT)) {
+    const pos = solarPos(id);
+    const depthScale = 0.82 + ((pos.y - (CY - 140)) / 280) * 0.36; // 手前ほど大きく
+    bodies.push({ p: byId(id), x: pos.x, y: pos.y, r: r * depthScale });
   }
-  const bodySvg = pts.map((pt) => {
-    const p = pt.p;
+  bodies.push({ p: byId("moon"), x: earthPos.x - 30, y: earthPos.y - 24, r: 5.5, satellite: true });
+  bodies.push({ p: byId("iss"), x: earthPos.x + 27, y: earthPos.y - 19, r: 5, satellite: true });
+  bodies.push({ p: byId("sun"), x: CX, y: CY, r: 34 });
+  bodies.sort((a, b) => a.y - b.y); // 奥から描く
+  const labelFor = (b, done, isCur, isNext) => {
+    const p = b.p;
+    let lx = b.x, ly = b.y + b.r + 19, anchor = "middle";
+    if (p.id === "moon") { lx = b.x - 10; ly = b.y + 23; anchor = "end"; }
+    else if (p.id === "iss") { lx = b.x + 10; ly = b.y + 20; anchor = "start"; }
+    else if (p.id === "sun") { ly = b.y + b.r + 21; }
+    else if (p.id === "jupiter") { lx = b.x - b.r - 8; ly = b.y + 5; anchor = "end"; }
+    else if (p.id === "saturn") { ly = b.y - b.r - 16; }
+    else if (p.id === "neptune") { lx = b.x + 4; ly = b.y + b.r + 20; }
+    else if (p.id === "uranus") { ly = b.y + b.r + 20; }
+    else if (p.id === "mercury") { lx = b.x - b.r - 7; ly = b.y + 5; anchor = "end"; }
+    else if (p.id === "venus") { ly = b.y - b.r - 13; }
+    else if (p.id === "mars") { ly = b.y - b.r - 13; }
+    lx = Math.max(8, Math.min(W - 8, lx));
+    const sub = p.id === "earth" ? "出発地点" : isCur ? "現在地" : done ? "到達済み" : isNext ? "次の目的地" : fmtKm(p.km);
+    const subY = ly < b.y ? ly - 16 : ly + 16;
+    return `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" class="map-label" text-anchor="${anchor}">${esc(p.name)}</text>` +
+      `<text x="${lx.toFixed(1)}" y="${subY.toFixed(1)}" class="map-sub" text-anchor="${anchor}">${esc(sub)}</text>`;
+  };
+  const bodySvg = bodies.map((b) => {
+    const p = b.p;
     const done = p.id === "earth" || reached.some((r) => r.id === p.id);
     const isCur = cur.id === p.id;
     const isNext = next && next.id === p.id;
-    const below = pt.y > 180;
-    const labelY = below ? pt.y + pt.r + 22 : pt.y - pt.r - 28;
-    const subY = below ? labelY + 17 : pt.y - pt.r - 11;
-    const labelX = Math.min(Math.max(pt.x, 72), W - 72);
-    const anchor = pt.x < 72 ? "start" : pt.x > W - 72 ? "end" : "middle";
-    const textX = anchor === "start" ? 10 : anchor === "end" ? W - 10 : labelX;
-    return `<g class="map-body ${done ? "reached" : "locked"} ${isCur ? "current" : ""} ${isNext ? "next" : ""}">
-      ${isNext ? `<circle cx="${pt.x}" cy="${pt.y}" r="${pt.r + 9}" class="map-pulse"/>` : ""}
-      <circle cx="${pt.x}" cy="${pt.y}" r="${pt.r}" fill="url(#grad-${p.id})" class="map-orb"/>
-      <text x="${textX}" y="${labelY}" class="map-label" text-anchor="${anchor}">${esc(p.name)}${isCur ? "（現在地）" : ""}</text>
-      <text x="${textX}" y="${subY}" class="map-sub" text-anchor="${anchor}">${p.id === "earth" ? "出発" : done ? "到達済み" : fmtKm(p.km)}</text>
+    let art = "";
+    if (p.id === "iss") {
+      art = `<g class="iss-art" transform="translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})">
+        <rect x="-13" y="-3.5" width="9" height="7" rx="1" class="iss-panel"/>
+        <rect x="4" y="-3.5" width="9" height="7" rx="1" class="iss-panel"/>
+        <rect x="-4.5" y="-2.2" width="9" height="4.4" rx="2" class="iss-body"/>
+      </g>`;
+    } else {
+      art = `<ellipse cx="${b.x.toFixed(1)}" cy="${(b.y + b.r * 0.92).toFixed(1)}" rx="${(b.r * 0.95).toFixed(1)}" ry="${(b.r * 0.26).toFixed(1)}" class="body-shadow"/>` +
+        (p.id === "saturn" ? `<ellipse cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" rx="${(b.r * 1.85).toFixed(1)}" ry="${(b.r * 0.52).toFixed(1)}" class="saturn-ring back"/>` : "") +
+        `<circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${b.r.toFixed(1)}" fill="url(#grad-${p.id})" class="map-orb"/>` +
+        `<ellipse cx="${(b.x - b.r * 0.36).toFixed(1)}" cy="${(b.y - b.r * 0.42).toFixed(1)}" rx="${(b.r * 0.42).toFixed(1)}" ry="${(b.r * 0.26).toFixed(1)}" class="body-highlight"/>` +
+        (p.id === "jupiter" ? `<path d="M ${(b.x - b.r * 0.92).toFixed(1)} ${(b.y - b.r * 0.28).toFixed(1)} Q ${b.x.toFixed(1)} ${(b.y - b.r * 0.05).toFixed(1)} ${(b.x + b.r * 0.92).toFixed(1)} ${(b.y - b.r * 0.28).toFixed(1)}" class="jupiter-band"/><path d="M ${(b.x - b.r * 0.98).toFixed(1)} ${(b.y + b.r * 0.3).toFixed(1)} Q ${b.x.toFixed(1)} ${(b.y + b.r * 0.52).toFixed(1)} ${(b.x + b.r * 0.98).toFixed(1)} ${(b.y + b.r * 0.3).toFixed(1)}" class="jupiter-band"/>` : "") +
+        (p.id === "saturn" ? `<path d="M ${(b.x - b.r * 1.85).toFixed(1)} ${b.y.toFixed(1)} A ${(b.r * 1.85).toFixed(1)} ${(b.r * 0.52).toFixed(1)} 0 0 0 ${(b.x + b.r * 1.85).toFixed(1)} ${b.y.toFixed(1)}" class="saturn-ring front"/>` : "") +
+        (p.id === "sun" ? `<circle cx="${CX}" cy="${CY}" r="46" class="sun-corona"/><circle cx="${CX}" cy="${CY}" r="58" class="sun-corona outer"/>` : "");
+    }
+    return `<g class="map-body ${done ? "reached" : "locked"} ${isCur ? "current" : ""} ${isNext ? "next" : ""}" data-body="${p.id}">
+      ${isCur ? `<circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${(b.r + 11).toFixed(1)}" class="map-current-ring"/>` : ""}
+      ${isNext ? `<circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${(b.r + 10).toFixed(1)}" class="map-pulse"/><circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${(b.r + 16).toFixed(1)}" class="map-next-ring"/>` : ""}
+      ${art}
+      ${isCur ? `<text x="${(b.x + b.r + 8).toFixed(1)}" y="${(b.y + b.r + 22).toFixed(1)}" class="map-rocket">🚀</text>` : ""}
+      ${labelFor(b, done, isCur, isNext)}
     </g>`;
   }).join("");
-  const defs = bodies.map((p) => `<radialGradient id="grad-${p.id}" cx="35%" cy="32%" r="80%">
-      <stop offset="0%" stop-color="${p.color2}"/><stop offset="100%" stop-color="${p.color}"/>
-    </radialGradient>`).join("");
+  const defs = all.map((p) => `<radialGradient id="grad-${p.id}" cx="34%" cy="30%" r="82%">
+      <stop offset="0%" stop-color="${p.color2}"/><stop offset="55%" stop-color="${p.color}"/><stop offset="100%" stop-color="#0a0e2a"/>
+    </radialGradient>`).join("") +
+    `<linearGradient id="orbitGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="rgba(130,165,255,.16)"/><stop offset="55%" stop-color="rgba(130,165,255,.38)"/><stop offset="100%" stop-color="rgba(90,230,255,.75)"/>
+    </linearGradient>
+    <radialGradient id="nebulaA" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="rgba(96,80,220,.34)"/><stop offset="100%" stop-color="rgba(96,80,220,0)"/></radialGradient>
+    <radialGradient id="nebulaB" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="rgba(0,190,220,.22)"/><stop offset="100%" stop-color="rgba(0,190,220,0)"/></radialGradient>`;
   document.getElementById("spaceMap").innerHTML =
-    `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>${defs}</defs>${stars}
-      <path d="${pathD}" class="map-route"/>
-      <path d="${pathD}" class="map-route-done" stroke-dasharray="${Math.max(0, (markerX - 44))} 2000"/>
-      ${bodySvg}
-      <g class="map-marker" transform="translate(${markerX.toFixed(1)} ${(markerY - 34).toFixed(1)})">
-        <text text-anchor="middle" class="map-rocket">🚀</text>
-      </g>
+    `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>${defs}</defs>
+      <ellipse cx="150" cy="105" rx="230" ry="120" fill="url(#nebulaA)"/>
+      <ellipse cx="640" cy="400" rx="250" ry="130" fill="url(#nebulaB)"/>
+      ${stars}${orbits}${bodySvg}
     </svg>`;
+  const mapEl = document.getElementById("spaceMap");
+  if (mapEl.scrollWidth > mapEl.clientWidth) mapEl.scrollLeft = (mapEl.scrollWidth - mapEl.clientWidth) / 2;
   document.getElementById("progressPlanetList").innerHTML = placeListHtml(dist, cur, reached);
-  applyPlaceTheme();
-}
-function renderPlaceThemeSettings() {
-  const list = document.getElementById("planetThemeList");
-  const mode = state.settings.planetTheme || "auto";
-  const reached = reachedPlaces();
-  const options = [
-    { id: "auto", name: "自動（現在地）", swatch: currentPlace(distanceKm()).color, locked: false },
-    { id: "earth", name: "地球", swatch: START_PLACE.color, locked: false },
-    ...DESTINATIONS.map((p) => ({
-      id: p.id, name: p.name, swatch: p.color,
-      locked: !reached.some((r) => r.id === p.id),
-      lockLabel: `${fmtKm(p.km)}で解放`,
-    })),
-    { id: "off", name: "使わない", swatch: "#9a9a9a", locked: false },
-  ];
-  list.innerHTML = options.map((o) => `
-    <button type="button" class="accent-option ${mode === o.id ? "selected" : ""} ${o.locked ? "locked" : ""}"
-      data-planet-theme="${esc(o.id)}" ${o.locked ? "disabled" : ""} aria-pressed="${mode === o.id}">
-      <span class="swatch" style="background:${esc(o.swatch)}"></span>${esc(o.name)}
-      ${o.locked ? `<span class="lock-level">${esc(o.lockLabel)}</span>` : ""}
-    </button>`).join("");
-  list.querySelectorAll("[data-planet-theme]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.settings.planetTheme = btn.dataset.planetTheme;
-      save();
-      applyPlaceTheme();
-      renderPlaceThemeSettings();
-      toast("航路テーマを変更しました");
-    });
-  });
 }
 
 
-/* デイリー候補50個: [id, タイトル, XP, 自動判定タイプ, 目標値]
+/* デイリー候補（自動判定のみ）: [id, タイトル, XP, 自動判定タイプ, 目標値]
    タイプ: focusMin=今日の合計集中分 / sessions=記録回数 / cycles=ポモドーロ完了サイクル数
            distinctTags=タグ種類数 / singleMin=1セッションの集中分 / sameTagMin=同じタグの合計分
-           null=手動チェック */
+   手動チェック型は含めない。すべて今日の記録から自動で判定できる。 */
 const DAILY_CANDIDATES = [
   ["d01", "5分だけでも集中する", 10, "focusMin", 5],
   ["d02", "10分集中する", 10, "focusMin", 10],
   ["d03", "15分集中する", 10, "focusMin", 15],
   ["d04", "20分集中する", 15, "focusMin", 20],
-  ["d05", "30分集中する", 20, "focusMin", 30],
-  ["d06", "45分集中する", 30, "focusMin", 45],
-  ["d07", "60分集中する", 30, "focusMin", 60],
-  ["d08", "今日の勉強を記録する", 10, "sessions", 1],
-  ["d09", "勉強を2セッション記録する", 20, "sessions", 2],
-  ["d10", "勉強を3セッション記録する", 25, "sessions", 3],
-  ["d11", "ポモドーロを1サイクル完了して記録する", 15, "cycles", 1],
-  ["d12", "ポモドーロを2サイクル完了して記録する", 25, "cycles", 2],
-  ["d13", "ポモドーロを3サイクル完了して記録する", 30, "cycles", 3],
-  ["d14", "2種類のタグで勉強する", 20, "distinctTags", 2],
-  ["d15", "3種類のタグで勉強する", 25, "distinctTags", 3],
-  ["d16", "1セッションで15分以上集中する", 15, "singleMin", 15],
-  ["d17", "1セッションで25分以上集中する", 20, "singleMin", 25],
-  ["d18", "同じタグで合計20分勉強する", 20, "sameTagMin", 20],
-  ["d19", "同じタグで合計30分勉強する", 25, "sameTagMin", 30],
-  ["d20", "休憩をはさんで集中を再開する", 15, "cycles", 1],
-  ["d21", "昨日の内容を5分復習する", 15, null, 0],
-  ["d22", "学んだことを3行メモする", 15, null, 0],
-  ["d23", "用語を10個確認する", 15, null, 0],
-  ["d24", "間違えた問題を1つ見直す", 15, null, 0],
-  ["d25", "明日の勉強計画を立てる", 10, null, 0],
-  ["d26", "机の上を片付けてから勉強する", 10, null, 0],
-  ["d27", "スマホを離れた場所に置いて集中する", 15, null, 0],
-  ["d28", "勉強前に今日の目標を声に出す", 10, null, 0],
-  ["d29", "教材を1ページ音読する", 15, null, 0],
-  ["d30", "ノートの見出しを整理する", 10, null, 0],
-  ["d31", "分からない言葉を1つ調べる", 15, null, 0],
-  ["d32", "学んだことを誰かに説明するつもりでまとめる", 20, null, 0],
-  ["d33", "問題集を5問解く", 15, null, 0],
-  ["d34", "問題集を10問解く", 20, null, 0],
-  ["d35", "フラッシュカードを10枚めくる", 15, null, 0],
-  ["d36", "勉強の合間にストレッチする", 10, null, 0],
-  ["d37", "水分をとってから勉強を始める", 10, null, 0],
-  ["d38", "勉強場所を少し変えてみる", 10, null, 0],
-  ["d39", "タグを1つ見直して整理する", 10, null, 0],
-  ["d40", "統計タブで今月の記録を振り返る", 10, null, 0],
-  ["d41", "カレンダーで先週の勉強を確認する", 10, null, 0],
-  ["d42", "今日の勉強内容を一言メモに残す", 10, null, 0],
-  ["d43", "復習ノートを1ページ読む", 15, null, 0],
-  ["d44", "苦手な分野を10分だけ触る", 20, null, 0],
-  ["d45", "得意な分野をさらに深掘りする", 15, null, 0],
-  ["d46", "新しい教材・資料を1つ開く", 10, null, 0],
-  ["d47", "勉強の終わりに机をリセットする", 10, null, 0],
-  ["d48", "明日使う教材を準備する", 10, null, 0],
-  ["d49", "勉強前に深呼吸を3回する", 10, null, 0],
-  ["d50", "1週間後の自分へメモを残す", 15, null, 0],
+  ["d05", "25分集中する", 15, "focusMin", 25],
+  ["d06", "30分集中する", 20, "focusMin", 30],
+  ["d07", "40分集中する", 25, "focusMin", 40],
+  ["d08", "45分集中する", 30, "focusMin", 45],
+  ["d09", "50分集中する", 30, "focusMin", 50],
+  ["d10", "60分集中する", 30, "focusMin", 60],
+  ["d11", "75分集中する", 35, "focusMin", 75],
+  ["d12", "90分集中する", 40, "focusMin", 90],
+  ["d13", "今日の勉強を記録する", 10, "sessions", 1],
+  ["d14", "勉強を2セッション記録する", 20, "sessions", 2],
+  ["d15", "勉強を3セッション記録する", 25, "sessions", 3],
+  ["d16", "勉強を4セッション記録する", 30, "sessions", 4],
+  ["d17", "ポモドーロを1サイクル完了して記録する", 15, "cycles", 1],
+  ["d18", "ポモドーロを2サイクル完了して記録する", 25, "cycles", 2],
+  ["d19", "ポモドーロを3サイクル完了して記録する", 30, "cycles", 3],
+  ["d20", "ポモドーロを4サイクル完了して記録する", 35, "cycles", 4],
+  ["d21", "2種類のタグで勉強する", 20, "distinctTags", 2],
+  ["d22", "3種類のタグで勉強する", 25, "distinctTags", 3],
+  ["d23", "1セッションで10分以上集中する", 10, "singleMin", 10],
+  ["d24", "1セッションで15分以上集中する", 15, "singleMin", 15],
+  ["d25", "1セッションで20分以上集中する", 15, "singleMin", 20],
+  ["d26", "1セッションで25分以上集中する", 20, "singleMin", 25],
+  ["d27", "1セッションで30分以上集中する", 25, "singleMin", 30],
+  ["d28", "1セッションで45分以上集中する", 30, "singleMin", 45],
+  ["d29", "同じタグで合計10分勉強する", 15, "sameTagMin", 10],
+  ["d30", "同じタグで合計20分勉強する", 20, "sameTagMin", 20],
+  ["d31", "同じタグで合計30分勉強する", 25, "sameTagMin", 30],
+  ["d32", "同じタグで合計45分勉強する", 30, "sameTagMin", 45],
+  ["d33", "同じタグで合計60分勉強する", 35, "sameTagMin", 60],
 ].map(([id, title, xp, type, target]) => ({ id, title, xp, type, target }));
 
 function levelInfo(xp) {
@@ -525,19 +504,8 @@ function streakDays() {
   }
   return count;
 }
-function achievementRate(days) {
-  const today = todayStr();
-  let done = 0;
-  for (let i = 0; i < days; i += 1) {
-    const d = addDays(today, -i);
-    for (const task of dailyTasksFor(d)) {
-      if (isTaskDone(d, task.id)) done += 1;
-    }
-  }
-  return Math.round((done / (3 * days)) * 100);
-}
 
-/* レベル特典: 称号・アクセントカラー解放 */
+/* レベル特典: 称号のみ */
 let pendingCelebration = null;
 let celebrationTimer = null;
 function queueCelebration(toLevel, items) {
@@ -574,11 +542,6 @@ function syncPerks(showCelebrationPopup) {
         items.push(`新しい称号「${t.name}」を獲得`);
       }
     }
-    for (const a of ACCENTS) {
-      if (a.level > beforeMax && a.level <= level) {
-        items.push(`アクセントカラー「${a.name}」が解放されました（設定で変更できます）`);
-      }
-    }
   }
   if (changed) save();
   if (showCelebrationPopup && level > beforeMax) queueCelebration(level, items);
@@ -591,183 +554,20 @@ function addXp(delta) {
   const items = syncPerks(false);
   if (after > before) queueCelebration(after, items);
 }
-function nextPerkText() {
-  const maxLevel = state.game.maxLevel || 1;
-  const milestones = [];
-  for (const t of TITLES) if (t.level > 1) milestones.push({ level: t.level, label: `称号「${t.name}」` });
-  for (const a of ACCENTS) if (a.level > 1) milestones.push({ level: a.level, label: `カラー「${a.name}」` });
-  const upcoming = milestones.filter((m) => m.level > maxLevel);
-  if (!upcoming.length) return "特典はすべて解放済みです";
-  const nextLevel = Math.min(...upcoming.map((m) => m.level));
-  const labels = upcoming.filter((m) => m.level === nextLevel).map((m) => m.label);
-  return `次の特典は Lv.${nextLevel} で ${labels.join("、")}`;
-}
 function renderGame() {
   const info = levelInfo(state.game.xp);
   const pct = Math.round(info.progress * 100);
-  const title = titleForLevel(state.game.maxLevel || info.level);
   document.getElementById("levelLabel").textContent = `Lv.${info.level}`;
   document.getElementById("streakLabel").textContent = `${streakDays()}日連続`;
   document.getElementById("xpBar").style.width = `${pct}%`;
   document.getElementById("xpBarWrap").setAttribute("aria-valuenow", String(pct));
   document.getElementById("xpLabel").textContent =
     `${state.game.xp} XP（次のレベルまで ${info.next - state.game.xp} XP）`;
-  document.getElementById("questLevel").textContent = `Lv.${info.level}`;
-  document.getElementById("questXpBar").style.width = `${pct}%`;
-  document.getElementById("questXpLabel").textContent =
-    `${state.game.xp} XP（次のレベルまで ${info.next - state.game.xp} XP）`;
-  document.getElementById("questStreak").textContent = `${streakDays()}日`;
-  document.getElementById("questTodayRate").textContent = `${achievementRate(1)}%`;
-  document.getElementById("questWeekRate").textContent = `${achievementRate(7)}%`;
-  document.getElementById("dailyPerkLine").textContent = `Lv.${info.level}「${title}」`;
-  document.getElementById("nextPerkLine").textContent = nextPerkText();
   const today = todayStr();
   const doneCount = dailyTasksFor(today).filter((t) => isTaskDone(today, t.id)).length;
-  document.getElementById("dailyBadge").textContent = `${doneCount}/3`;
-  document.getElementById("bonusBanner").classList.toggle("hidden", !state.dailyBonus[today]);
+  document.getElementById("dailyCount").textContent = `${doneCount}/3`;
 }
 
-
-/* ---------- バッジコレクション（20個） ---------- */
-const BADGE_ICONS = {
-  flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>',
-  sprout: '<path d="M12 21v-8"/><path d="M12 13c0-4 3-7 8-7 0 5-3 8-8 7z"/><path d="M12 13c0-4-3-7-8-7 0 5 3 8 8 7z"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
-  mountain: '<path d="M3 20l6-11 4 6 3-4 5 9z"/>',
-  trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 20h7M12 17l-2 3h4z"/>',
-  cycle: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v4h-4"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.5 4.5l1.4 1.4M18.1 18.1l1.4 1.4M19.5 4.5l-1.4 1.4M5.9 18.1l-1.4 1.4"/>',
-  bolt: '<path d="M13 2L4 14h6l-1 8 9-12h-6z"/>',
-  flame: '<path d="M12 3c1 3-2 4.5-2 7a2 2 0 0 0 4 0c0-1-.5-1.8-.5-1.8S17 10 17 13.5A5 5 0 0 1 7 13.5C7 8.5 11 6.5 12 3z"/>',
-  check: '<circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
-  star: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/>',
-  tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-8 8z"/><circle cx="8" cy="8" r="1.6"/>',
-  layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
-  medal: '<circle cx="12" cy="14" r="5"/><path d="M8.5 10L5 3h5l2 4 2-4h5l-3.5 7"/>',
-  crown: '<path d="M3 18h18M4 18L3 8l5.5 4L12 5l3.5 7L21 8l-1 10z"/>',
-};
-function badgeMetrics() {
-  const records = state.records;
-  const totalSec = records.reduce((s, r) => s + (r.durationSec || 0), 0);
-  const perDay = {};
-  for (const r of records) perDay[r.date] = (perDay[r.date] || 0) + (r.durationSec || 0);
-  const maxDaySec = Math.max(0, ...Object.values(perDay));
-  const doneDates = Object.keys(state.taskLogs)
-    .filter((d) => Object.keys(state.taskLogs[d]).length > 0)
-    .sort();
-  let longestStreak = 0;
-  let run = 0;
-  let prev = null;
-  for (const d of doneDates) {
-    run = prev && addDays(prev, 1) === d ? run + 1 : 1;
-    longestStreak = Math.max(longestStreak, run);
-    prev = d;
-  }
-  const allClearDays = doneDates.filter((d) =>
-    dailyTasksFor(d).every((t) => isTaskDone(d, t.id))).length;
-  return {
-    records: records.length,
-    totalHours: totalSec / 3600,
-    maxDayMin: maxDaySec / 60,
-    longestStreak,
-    dailyDone: doneDates.length > 0 ? 1 : 0,
-    allClearDays,
-    distinctTags: new Set(records.map((r) => r.tagId).filter(Boolean)).size,
-    maxLevel: state.game.maxLevel || levelInfo(state.game.xp).level,
-  };
-}
-/* [id, 名前, 条件, アイコン, 色, メトリクス, 目標, 単位] */
-const BADGES = [
-  ["first-record", "はじめの一歩", "初めて勉強を記録する", "flag", "#4f7cff", "records", 1, "回"],
-  ["total-1h", "集中の芽", "累計1時間勉強する", "sprout", "#3fa97c", "totalHours", 1, "時間"],
-  ["total-10h", "10時間の壁", "累計10時間勉強する", "clock", "#2f6b4f", "totalHours", 10, "時間"],
-  ["total-50h", "50時間到達", "累計50時間勉強する", "mountain", "#7c5cd6", "totalHours", 50, "時間"],
-  ["total-100h", "100時間到達", "累計100時間勉強する", "trophy", "#c9920e", "totalHours", 100, "時間"],
-  ["records-10", "ポモドーロ10回", "勉強を10回記録する", "cycle", "#e07b39", "records", 10, "回"],
-  ["records-50", "ポモドーロ50回", "勉強を50回記録する", "cycle", "#d65a5a", "records", 50, "回"],
-  ["records-100", "ポモドーロ100回", "勉強を100回記録する", "star", "#b5527a", "records", 100, "回"],
-  ["day-60m", "1日60分", "1日で60分勉強する", "sun", "#e8a13a", "maxDayMin", 60, "分"],
-  ["day-120m", "1日120分", "1日で120分勉強する", "bolt", "#d64545", "maxDayMin", 120, "分"],
-  ["streak-3", "三日坊主卒業", "デイリーを3日連続達成する", "flame", "#e07b39", "longestStreak", 3, "日連続"],
-  ["streak-7", "一週間の継続", "デイリーを7日連続達成する", "flame", "#d65a5a", "longestStreak", 7, "日連続"],
-  ["streak-30", "30日連続達成", "デイリーを30日連続達成する", "crown", "#c9920e", "longestStreak", 30, "日連続"],
-  ["daily-first", "デイリー初達成", "デイリーを初めて達成する", "check", "#3fa97c", "dailyDone", 1, "回"],
-  ["allclear-1", "デイリー全達成", "1日のデイリー3つ全てを達成する", "star", "#4f7cff", "allClearDays", 1, "回"],
-  ["allclear-10", "デイリー全達成10回", "デイリー全達成を10回する", "trophy", "#7c5cd6", "allClearDays", 10, "回"],
-  ["tags-3", "タグ探検家", "3種類のタグで記録する", "tag", "#2a9d8f", "distinctTags", 3, "種類"],
-  ["tags-5", "マルチ学習者", "5種類のタグで記録する", "layers", "#4361ee", "distinctTags", 5, "種類"],
-  ["level-5", "レベル5到達", "レベル5に到達する", "medal", "#b5527a", "maxLevel", 5, "レベル"],
-  ["level-10", "レベル10到達", "レベル10に到達する", "crown", "#8a6d1f", "maxLevel", 10, "レベル"],
-].map(([id, name, desc, icon, color, metric, target, unit]) =>
-  ({ id, name, desc, icon, color, metric, target, unit }));
-
-function formatBadgeValue(value, unit) {
-  if (unit === "時間") return `${Math.round(value * 10) / 10}時間`;
-  if (unit === "分") return `${Math.floor(value)}分`;
-  if (unit === "レベル") return `Lv.${Math.floor(value)}`;
-  return `${Math.floor(value)}${unit}`;
-}
-function badgeIconHtml(badge) {
-  return `<span class="badge-icon" style="background:${esc(badge.color)}">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BADGE_ICONS[badge.icon]}</svg>
-  </span>`;
-}
-/* 条件を満たしたバッジを付与する。既存記録への遡り付与時は通知しない */
-function syncBadges(notify) {
-  const metrics = badgeMetrics();
-  const newly = [];
-  for (const badge of BADGES) {
-    if (!state.badges[badge.id] && metrics[badge.metric] >= badge.target) {
-      state.badges[badge.id] = todayStr();
-      newly.push(badge);
-    }
-  }
-  if (!state.badgesInitialized) {
-    state.badgesInitialized = true;
-    save();
-    return newly;
-  }
-  if (newly.length) {
-    save();
-    if (notify) {
-      toast(`バッジ獲得！ ${newly.map((b) => `「${b.name}」`).join("")}`);
-    }
-  }
-  return newly;
-}
-function earnedBadgeCount() {
-  return BADGES.filter((b) => state.badges[b.id]).length;
-}
-function renderBadges() {
-  const metrics = badgeMetrics();
-  document.getElementById("badgeCount").textContent = `${earnedBadgeCount()}/${BADGES.length}`;
-  document.getElementById("badgeGrid").innerHTML = BADGES.map((badge) => {
-    const earnedDate = state.badges[badge.id];
-    const current = metrics[badge.metric];
-    const pct = Math.min(100, (current / badge.target) * 100);
-    const status = earnedDate
-      ? `${earnedDate.replace(/-/g, "/")} 獲得`
-      : `${formatBadgeValue(current, badge.unit)} / ${formatBadgeValue(badge.target, badge.unit)}` +
-        `（あと${formatBadgeValue(Math.max(0, badge.target - current), badge.unit)}）`;
-    return `<div class="badge-card ${earnedDate ? "earned" : "unearned"}" data-badge-id="${esc(badge.id)}">
-      ${badgeIconHtml(badge)}
-      <div class="badge-name">${esc(badge.name)}</div>
-      <div class="badge-desc">${esc(badge.desc)}</div>
-      <div class="badge-status">${esc(status)}</div>
-      ${earnedDate ? "" : `<div class="badge-progress"><div class="badge-progress-fill" style="width:${pct}%"></div></div>`}
-    </div>`;
-  }).join("");
-  // デイリーポップアップ用: 獲得数と最近獲得したバッジ
-  const earned = BADGES.filter((b) => state.badges[b.id])
-    .sort((a, b) => state.badges[b.id].localeCompare(state.badges[a.id]));
-  const recent = earned[0];
-  document.getElementById("badgeLine").innerHTML =
-    `<span>バッジ ${earned.length}/${BADGES.length}</span>` +
-    (recent
-      ? `<span class="recent-badge">${badgeIconHtml(recent)}最近: ${esc(recent.name)}</span>`
-      : `<span class="note">まだバッジがありません</span>`);
-}
 
 /* ---------- タイマー ---------- */
 const timer = {
@@ -861,8 +661,8 @@ function renderTimer() {
   document.getElementById("startPauseBtn").textContent = timer.running ? "一時停止" : (timer.started ? "再開" : "スタート");
   document.getElementById("finishBtn").disabled = !timer.started;
   document.title = timer.running
-    ? `${document.getElementById("timeLabel").textContent} ${timer.phase === "focus" ? "集中" : "休憩"} | 星間スタディ航路`
-    : "星間スタディ航路 | 勉強管理アプリ";
+    ? `${document.getElementById("timeLabel").textContent} ${timer.phase === "focus" ? "集中" : "休憩"} | Stardy`
+    : "Stardy | 勉強管理アプリ";
 }
 
 document.getElementById("startPauseBtn").addEventListener("click", () => {
@@ -951,10 +751,7 @@ document.getElementById("tagModalRecordBtn").addEventListener("click", () => {
   renderAll();
   syncPlaces(true);
   renderProgress();
-  renderPlaceThemeSettings();
   toast(`「${tag.name}」${formatDuration(totalSec)}を記録しました（${fmtKm(Math.floor(totalSec / 60))} 進みました）`);
-  syncBadges(true);
-  renderBadges();
 });
 document.getElementById("tagModalCancelBtn").addEventListener("click", closeTagModal);
 document.getElementById("tagModalCloseBtn").addEventListener("click", closeTagModal);
@@ -1068,10 +865,11 @@ function renderStats() {
   const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}-`;
   const allMonthRecords = state.records.filter((r) => r.date.startsWith(monthPrefix));
   const monthRecords = statsTagFilter === "all" ? allMonthRecords : allMonthRecords.filter((r) => r.tagId === statsTagFilter);
+  if (statsTagFilter !== "all" && !state.tags.some((t) => t.id === statsTagFilter)) statsTagFilter = "all";
   const filterEl = document.getElementById("statsTagFilter");
-  filterEl.innerHTML = [`<button type="button" class="tag-chip ${statsTagFilter === "all" ? "selected" : ""}" data-filter="all">すべて</button>`,
-    ...state.tags.map((t) => `<button type="button" class="tag-chip ${statsTagFilter === t.id ? "selected" : ""}" data-filter="${esc(t.id)}"><span class="dot" style="background:${esc(t.color)}"></span>${esc(t.name)}</button>`)].join("");
-  filterEl.querySelectorAll("[data-filter]").forEach((b) => b.addEventListener("click", () => { statsTagFilter = b.dataset.filter; renderStats(); }));
+  filterEl.innerHTML = `<option value="all">すべて</option>` +
+    state.tags.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
+  filterEl.value = statsTagFilter;
   const cumSec = state.records.filter((r) => statsTagFilter === "all" || r.tagId === statsTagFilter).reduce((s, r) => s + r.durationSec, 0);
   document.getElementById("tagCumulative").textContent = `${statsTagFilter === "all" ? "全タグ" : tagById(statsTagFilter).name}の累計勉強時間：${formatDuration(cumSec)}`;
 
@@ -1196,8 +994,11 @@ function renderStats() {
   dayList.innerHTML = recordsOn(selectedDate).map((r) => recordItemHtml(r, true)).join("");
   bindRecordDeletes(dayList);
   document.getElementById("dayEmpty").classList.toggle("hidden", recordsOn(selectedDate).length > 0);
-  renderBadges();
 }
+document.getElementById("statsTagFilter").addEventListener("change", (e) => {
+  statsTagFilter = e.target.value;
+  renderStats();
+});
 
 document.getElementById("prevMonthBtn").addEventListener("click", () => {
   statsCursor.month -= 1;
@@ -1216,49 +1017,29 @@ function renderDaily() {
   const today = todayStr();
   const tasks = dailyTasksFor(today);
   const list = document.getElementById("taskList");
-  list.innerHTML = tasks.map((task, index) => {
+  list.innerHTML = tasks.map((task) => {
     const done = isTaskDone(today, task.id);
-    const isAuto = !!task.type;
-    const p = isAuto ? autoProgress(task, today) : null;
-    const progressPct = isAuto ? Math.min(100, (p.current / p.target) * 100) : 0;
-    const progressText = isAuto
-      ? (p.unit === "分"
-          ? `自動判定: ${formatDuration(p.current * 60)} / ${p.target}分`
-          : `自動判定: ${Math.floor(p.current)} / ${p.target}${p.unit}`)
-      : "手動チェック";
-    return `<li class="task-item ${done ? "done" : ""}" data-task-id="${esc(task.id)}" data-index="${index}">
-      <input type="checkbox" ${done ? "checked" : ""} ${isAuto ? "disabled" : ""}
-        aria-label="${esc(task.title)}を完了にする" data-role="check">
+    const p = autoProgress(task, today);
+    const progressPct = Math.min(100, (p.current / p.target) * 100);
+    const progressText = p.unit === "分"
+      ? `${formatDuration(p.current * 60)} / ${p.target}分`
+      : `${Math.floor(p.current)} / ${p.target}${p.unit}`;
+    return `<li class="task-item ${done ? "done" : ""}" data-task-id="${esc(task.id)}">
+      <span class="task-check" aria-hidden="true">${done ? "✓" : ""}</span>
       <div class="task-main">
-        <div class="task-title">${esc(task.title)}</div>
+        <div class="task-title">${esc(task.title)}${done ? `<span class="task-done-chip">達成</span>` : ""}</div>
         <div class="task-meta">
           <span class="task-xp">+${task.xp} XP</span>
-          <span>${progressText}</span>
+          <span>${done ? "達成済み" : progressText}</span>
         </div>
-        ${isAuto ? `<div class="task-progress"><div class="task-progress-fill" style="width:${progressPct}%"></div></div>` : ""}
+        <div class="task-progress"><div class="task-progress-fill" style="width:${progressPct}%"></div></div>
       </div>
     </li>`;
   }).join("");
-  list.querySelectorAll(".task-item").forEach((item) => {
-    const task = tasks[Number(item.dataset.index)];
-    const check = item.querySelector('[data-role="check"]');
-    if (check && !check.disabled) {
-      check.addEventListener("change", () => {
-        setTaskDone(todayStr(), task, check.checked, false);
-        reconcileBonus();
-        save();
-        syncBadges(true);
-        renderDaily();
-        renderBadges();
-      });
-    }
-  });
 }
 function openDaily() {
   reconcileAutoTasks();
-  syncBadges(true);
   renderDaily();
-  renderBadges();
   document.getElementById("dailyModal").classList.remove("hidden");
 }
 function closeDaily() {
@@ -1280,45 +1061,6 @@ document.addEventListener("keydown", (e) => {
 });
 
 /* ---------- 設定 ---------- */
-function applyTheme() {
-  document.documentElement.dataset.theme = state.settings.theme;
-  document.getElementById("themeToggle").checked = state.settings.theme === "dark";
-  applyAccent();
-  applyPlaceTheme();
-}
-function applyAccent() {
-  const accent = ACCENTS.find((a) => a.id === state.game.accent);
-  const unlocked = accent && accent.level <= (state.game.maxLevel || 1);
-  document.documentElement.dataset.accent = unlocked ? accent.id : "default";
-}
-function renderAccentSettings() {
-  const maxLevel = state.game.maxLevel || 1;
-  const list = document.getElementById("accentList");
-  list.innerHTML = ACCENTS.map((a) => {
-    const locked = a.level > maxLevel;
-    const selected = (state.game.accent || "default") === a.id;
-    return `<button type="button" class="accent-option ${selected ? "selected" : ""} ${locked ? "locked" : ""}"
-      data-accent-id="${esc(a.id)}" ${locked ? "disabled" : ""} aria-pressed="${selected}">
-      <span class="swatch" style="background:${esc(a.swatch)}"></span>${esc(a.name)}
-      ${locked ? `<span class="lock-level">Lv.${a.level}で解放</span>` : ""}
-    </button>`;
-  }).join("");
-  list.querySelectorAll("[data-accent-id]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.game.accent = btn.dataset.accentId;
-      save();
-      applyAccent();
-      renderAccentSettings();
-      const accent = ACCENTS.find((a) => a.id === state.game.accent);
-      toast(`アクセントカラーを「${accent.name}」にしました`);
-    });
-  });
-}
-document.getElementById("themeToggle").addEventListener("change", (e) => {
-  state.settings.theme = e.target.checked ? "dark" : "light";
-  save();
-  applyTheme();
-});
 document.getElementById("soundToggle").addEventListener("change", (e) => {
   state.settings.sound = e.target.checked;
   save();
@@ -1329,7 +1071,7 @@ document.getElementById("exportBtn").addEventListener("click", () => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `study-quest-${todayStr().replace(/-/g, "")}.json`;
+  a.download = `stardy-${todayStr().replace(/-/g, "")}.json`;
   a.click();
   URL.revokeObjectURL(url);
   toast("JSONを書き出しました");
@@ -1348,7 +1090,7 @@ document.getElementById("importFile").addEventListener("change", (e) => {
       return;
     }
     if (!parsed || !Array.isArray(parsed.records) || !Array.isArray(parsed.tags)) {
-      toast("星間スタディ航路のデータではないようです");
+      toast("Stardyのデータではないようです");
       return;
     }
     if (!confirm("現在のデータを読み込んだ内容で置き換えますか？")) return;
@@ -1358,7 +1100,6 @@ document.getElementById("importFile").addEventListener("change", (e) => {
     initSettingsInputs();
     syncPerks(true);
     reconcileAutoTasks();
-    syncBadges(false);
     renderAll();
     toast("データを読み込みました");
   });
@@ -1380,7 +1121,6 @@ function initSettingsInputs() {
   document.getElementById("focusMin").value = state.settings.focusMin;
   document.getElementById("breakMin").value = state.settings.breakMin;
   document.getElementById("soundToggle").checked = !!state.settings.sound;
-  applyTheme();
 }
 
 /* ---------- タブ切り替え ---------- */
@@ -1388,8 +1128,11 @@ document.querySelectorAll(".tabs button").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".tabs button").forEach((b) =>
       b.classList.toggle("active", b === btn));
-    document.querySelectorAll("[data-panel]").forEach((panel) =>
-      panel.classList.toggle("hidden", panel.dataset.panel !== btn.dataset.tab));
+    document.querySelectorAll("[data-panel]").forEach((panel) => {
+      const show = panel.dataset.panel === btn.dataset.tab;
+      panel.classList.toggle("hidden", !show);
+      if (show) { panel.classList.remove("panel-enter"); void panel.offsetWidth; panel.classList.add("panel-enter"); }
+    });
     if (btn.dataset.tab === "stats") renderStats();
     if (btn.dataset.tab === "progress") renderProgress();
   });
@@ -1400,9 +1143,7 @@ function renderAll() {
   renderTagManage();
   renderStats();
   renderDaily();
-  renderAccentSettings();
   renderProgress();
-  renderPlaceThemeSettings();
   renderTimer();
 }
 
@@ -1412,7 +1153,6 @@ initSettingsInputs();
 resetTimer();
 syncPerks(true);
 reconcileAutoTasks();
-syncBadges(true);
 syncPlaces(false);
 renderAll();
 setInterval(tick, 200);
