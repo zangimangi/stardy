@@ -3604,3 +3604,6 @@ button.skill-perf-boost .skill-perf-sub { color: var(--caution); }
   .header-panels .player-card { flex: 1; min-width: 0; }
   .daily-header-btn { padding: 10px 12px; }
 }
+
+/* FOCUS/BREAK表記は表示しない */
+.timer-settings label::before { content: none; display: none; }
