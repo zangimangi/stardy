@@ -727,3 +727,14 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: var(--hud-
   box-shadow: var(--hud-glow); border-radius: 6px; letter-spacing: .04em;
 }
 .space-orb { box-shadow: inset -12px -10px 24px rgba(0,0,0,.35), 0 0 26px color-mix(in srgb, var(--accent) 55%, transparent); }
+.month-graph{position:relative;border-bottom:none;padding-bottom:20px}
+.month-graph::after{content:"";position:absolute;left:0;right:0;bottom:19px;border-bottom:2px solid var(--border)}
+.graph-col{position:relative;padding-bottom:20px}
+.graph-col .g-label{position:absolute;bottom:0;left:50%;transform:translateX(-50%);margin-top:0}
+#panel-stats{position:relative}
+.graph-tooltip{position:absolute;z-index:20;min-width:150px;max-width:190px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:rgba(10,14,34,.94);color:#e8ecff;font-size:.82rem;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.graph-tooltip.hidden{display:none}
+.graph-tooltip .tt-head{font-weight:700;margin-bottom:4px}
+.graph-tooltip .tt-row{display:flex;align-items:center;gap:6px;padding:1px 0}
+.graph-tooltip .tt-row strong{margin-left:auto}
+.graph-tooltip .dot{width:10px;height:10px;border-radius:50%;flex:none}

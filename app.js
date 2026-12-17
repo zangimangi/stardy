@@ -260,7 +260,7 @@ function placeListHtml(dist, cur, reached) {
 }
 
 /* 進捗タブ：航路マップ（主要地点を対数スケールで配置し、現在地マーカーを移動） */
-const MAP_PLACE_IDS = ["tokyo", "yokosuka", "osaka", "fukuoka", "naha", "hongkong", "honolulu", "newyork", "earthloop", "moon", "venus", "sun", "jupiter", "neptune"];
+const MAP_PLACE_IDS = ["tokyo", "yokosuka", "osaka", "naha", "honolulu", "newyork", "earthloop", "moon", "sun", "neptune"];
 const MAP_MIN_KM = 60, MAP_MAX_KM = 4350000000;
 function placeMapX(km) {
   const lo = Math.log10(MAP_MIN_KM), hi = Math.log10(MAP_MAX_KM);
@@ -1122,10 +1122,35 @@ function renderStats() {
       </div>`;
   }
   graph.innerHTML = graphHtml;
+  const tooltip = document.getElementById("graphTooltip");
   graph.querySelectorAll("[data-date]").forEach((col) => {
     const select = () => { selectedDate = col.dataset.date; renderStats(); };
     col.addEventListener("click", select);
     col.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") select(); });
+    const showTip = (e) => {
+      const dateStr = col.dataset.date;
+      const tagMap = perDay.get(dateStr);
+      const d = Number(dateStr.slice(8));
+      const rows = tagMap
+        ? [...tagMap.entries()].sort((a, b) => b[1] - a[1]).map(([tagId, sec]) => {
+            const tag = tagById(tagId);
+            return `<div class="tt-row"><span class="dot" style="background:${esc(tag.color)}"></span>${esc(tag.name)}<strong>${formatDuration(sec)}</strong></div>`;
+          }).join("")
+        : `<div class="tt-row">記録なし</div>`;
+      const dayTotal = tagMap ? [...tagMap.values()].reduce((a, b) => a + b, 0) : 0;
+      tooltip.innerHTML = `<div class="tt-head">${month + 1}月${d}日（合計 ${formatDuration(dayTotal)}）</div>${rows}`;
+      tooltip.classList.remove("hidden");
+      const wrap = graph.parentElement.getBoundingClientRect();
+      const x = (e.touches ? e.touches[0].clientX : e.clientX) - wrap.left;
+      const y = (e.touches ? e.touches[0].clientY : e.clientY) - wrap.top;
+      tooltip.style.left = `${Math.max(0, Math.min(x + 12, wrap.width - 190))}px`;
+      tooltip.style.top = `${Math.max(0, y - 10)}px`;
+    };
+    const hideTip = () => tooltip.classList.add("hidden");
+    col.addEventListener("mousemove", showTip);
+    col.addEventListener("mouseleave", hideTip);
+    col.addEventListener("touchstart", showTip, { passive: true });
+    col.addEventListener("touchend", hideTip);
   });
 
   // 凡例（その月に使われたタグ）
