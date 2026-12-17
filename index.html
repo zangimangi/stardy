@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stardy">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
   <main class="wrap">
@@ -20,16 +20,21 @@
       <div>
         <h1>Stardy</h1>
       </div>
-      <div class="player-card" aria-label="プレイヤー情報">
-        <div class="player-top">
+      <button type="button" id="playerCardBtn" class="player-card" aria-haspopup="dialog" aria-label="プレイヤー情報。押すとスキルツリーが開きます">
+        <span class="player-top">
           <span id="levelLabel" class="level-pill">Lv.1</span>
-          <span id="streakLabel" class="streak">0日連続</span>
-        </div>
-        <div class="xp-bar" role="progressbar" aria-label="経験値" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="xpBarWrap">
-          <div id="xpBar" class="xp-fill"></div>
-        </div>
-        <div id="xpLabel" class="xp-label">0 XP</div>
-      </div>
+          <span id="titleLabel" class="player-title">駆け出しの学習者</span>
+          <span id="spBadge" class="sp-badge hidden">SP 0</span>
+        </span>
+        <span class="player-top player-sub">
+          <span id="streakLabel" class="streak">0日連続 ×1.00</span>
+          <span class="skill-hint">スキルツリー ▸</span>
+        </span>
+        <span class="xp-bar" role="progressbar" aria-label="経験値" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0" id="xpBarWrap">
+          <span id="xpBar" class="xp-fill"></span>
+        </span>
+        <span id="xpLabel" class="xp-label">0 / 60 XP</span>
+      </button>
     </header>
 
     <nav class="tabs" aria-label="メニュー">
@@ -126,18 +131,18 @@
       <h2>進捗 — 星間航路</h2>
       <div id="progressSummary" class="progress-summary"></div>
       <div class="zoom-toggle" role="group" aria-label="太陽系ビジュアルのズーム切替">
-        <button type="button" id="zoomInBtn" class="zoom-btn active">🔍 ズームイン</button>
-        <button type="button" id="zoomOutBtn" class="zoom-btn">🌌 ズームアウト</button>
+        <button type="button" id="zoomInBtn" class="zoom-btn active"><svg class="zoom-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6"/></svg> ズームイン</button>
+        <button type="button" id="zoomOutBtn" class="zoom-btn"><svg class="zoom-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-18 12 12)"/><circle cx="20.5" cy="7.5" r="1.4" fill="currentColor" stroke="none"/></svg> ズームアウト</button>
       </div>
       <div id="spaceMap" class="space-map" role="img" aria-label="太陽系の図。現在地と次の目的地を表示"></div>
       <div class="space-legend">
         <span><i class="legend-dot reached"></i>到達済み</span>
         <span><i class="legend-dot next"></i>次の目的地</span>
         <span><i class="legend-dot locked"></i>未到達</span>
-        <span>🚀 現在地</span><span><i class="legend-dot current"></i>現在地の天体</span>
+        <span class="legend-ship"><svg viewBox="0 0 28 16" aria-hidden="true"><path d="M26 8 10 2l3 6-3 6Z" fill="#ffd76a"/><path d="M10 8H2" stroke="#2ee6ff" stroke-width="2" stroke-linecap="round"/></svg>現在地マーカー</span><span><i class="legend-dot current"></i>現在地の天体</span>
       </div>
       <ul id="progressPlanetList" class="planet-list"></ul>
-      <p class="note">勉強1分で1km進みます。地球を出発してISS、月、そして太陽系の天体へ。距離は実距離（地球からの平均距離の概数）です。図は太陽系のイメージで、到達順は下の一覧のとおりです。</p>
+      <p class="note">基本は勉強1分で1km進み、航行系スキルで1時間に進む距離を強化できます。地球を出発してISS、月、そして太陽系の天体へ。目的地までの距離は実距離（地球からの平均距離の概数）です。図は太陽系のイメージで、到達順は下の一覧のとおりです。</p>
     </section>
 
     <!-- 設定 -->
@@ -206,10 +211,26 @@
       </div>
     </div>
 
+    <!-- スキルツリー -->
+    <div id="skillModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="skillTitle">
+      <div class="modal-card skill-card">
+        <div class="modal-head">
+          <h2 id="skillTitle">スキルツリー</h2>
+          <button type="button" id="skillCloseBtn" class="modal-close" aria-label="閉じる">✕</button>
+        </div>
+        <div class="skill-head">
+          <div id="skillSummary" class="skill-summary"></div>
+          <button type="button" id="skillRespecBtn" class="btn small ghost">振り直す</button>
+        </div>
+        <p class="note">レベルアップごとにスキルポイント（SP）を1獲得します。ノードを押すと1ランク強化されます。前提スキルを満たし、SPが足りるノードだけ購入できます。</p>
+        <div id="skillTree" class="skill-tree"></div>
+      </div>
+    </div>
+
     <!-- レベルアップお祝い -->
     <div id="celebrationModal" class="modal-overlay celebration-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="celebrationTitle">
       <div class="modal-card celebration-card">
-        <div id="celebrationEmoji" class="celebration-emoji" aria-hidden="true">🎉</div>
+        <div id="celebrationEmoji" class="celebration-emoji" aria-hidden="true"></div>
         <h2 id="celebrationTitle">レベルアップ！</h2>
         <div id="celebrationBody"></div>
         <button type="button" id="celebrationCloseBtn" class="btn go">やった！</button>
@@ -219,6 +240,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=14"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>
