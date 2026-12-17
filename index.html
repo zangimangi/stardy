@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>スタディクエスト | 勉強管理アプリ</title>
   <meta name="description" content="ポモドーロタイマーと学習記録、デイリーで勉強を続けるためのアプリ">
-  <meta name="theme-color" content="#2b2f6e">
+  <meta name="theme-color" content="#05071c">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="スタディクエスト">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <main class="wrap">
@@ -141,8 +141,6 @@
         <p id="dayEmpty" class="note">この日の記録はありません。</p>
       </div>
 
-      <h3>バッジコレクション <span id="badgeCount" class="badge-count"></span></h3>
-      <div id="badgeGrid" class="badge-grid"></div>
     </section>
 
     <!-- 進捗（宇宙の旅） -->
@@ -157,6 +155,8 @@
         <span>🚀 現在地</span>
       </div>
       <ul id="progressPlanetList" class="planet-list"></ul>
+      <h3>バッジコレクション <span id="badgeCount" class="badge-count"></span></h3>
+      <div id="badgeGrid" class="badge-grid"></div>
       <p class="note">勉強1分で1m進みます。マップ上の位置は到達距離の対数スケールで配置しているため、遠くの惑星ほど間隔が圧縮されています。惑星に到達するとテーマがその惑星の色に変わります。</p>
     </section>
 
@@ -249,6 +249,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
