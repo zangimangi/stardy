@@ -249,43 +249,43 @@ const SKILLS = [
   skillNode("base-add-3", "base", "s3", "補助スラスター", "ship", ["base-add-2"], "速度+0.25km/分（1Lvごと）。", "normal", addFx(0.25, 0)),
   skillNode("base-daily-plus", "base", "s4", "デイリー拡張端子", "list", ["base-add-3"], "デイリーが1つ増える（初期3つ、最大5つ）。", "unique", { kind: "unique" }),
   skillNode("base-add-4", "base", "s5", "記憶回路増幅", "coil", ["base-daily-plus"], "経験値+0.02XP/分（1Lvごと）。", "normal", addFx(0, 0.02)),
-  skillNode("base-mult-1", "base", "s6", "高効率変換器", "chip", ["base-add-4"], "速度×1.145（1Lvごと）。", "normal", multFx(1.145, 1)),
+  skillNode("base-mult-1", "base", "s6", "高効率変換器", "chip", ["base-add-4"], "速度×1.106（1Lvごと）。", "normal", multFx(1.106, 1)),
   skillNode("base-mult-2", "base", "s7", "予備演算回路", "satellite", ["base-mult-1"], "経験値×1.005（1Lvごと）。", "normal", multFx(1, 1.005)),
   skillNode("base-morning", "base", "s8", "暁の航行", "horizon", ["base-mult-2"], "朝9時前の経験値が+10%。", "unique", { kind: "unique" }),
-  skillNode("base-mult-4", "base", "s9", "主推進コイル", "coil", ["base-morning"], "速度×1.277（1Lvごと）。", "normal", multFx(1.277, 1)),
+  skillNode("base-mult-4", "base", "s9", "主推進コイル", "coil", ["base-morning"], "速度×1.234（1Lvごと）。", "normal", multFx(1.234, 1)),
   skillNode("base-mult-5", "base", "s10", "集中演算回路", "spiral", ["base-mult-4"], "経験値×1.011（1Lvごと）。", "normal", multFx(1, 1.011)),
-  skillNode("base-mult-7", "base", "s11", "最終推進コイル", "core", ["base-mult-5"], "速度×1.416（1Lvごと）。", "normal", multFx(1.416, 1)),
+  skillNode("base-mult-7", "base", "s11", "最終推進コイル", "core", ["base-mult-5"], "速度×1.368（1Lvごと）。", "normal", multFx(1.368, 1)),
   skillNode("base-daily-plus-2", "base", "s12", "デイリー拡張端子・改", "list", ["base-mult-7"], "デイリーが1つ増える（初期3つ、最大5つ）。", "unique", { kind: "unique" }),
   skillNode("base-final", "base", "s13", "基礎性能・完全回路", "core", ["base-daily-plus-2"], "速度×3.5・経験値×1.15になる最終スキル。", "final", multFx(3.5, 1.15)),
   skillNode("base-add-5", "base", "a1", "補助演算電源", "bolt", ["base-add-2"], "経験値+0.035XP/分（1Lvごと）。", "normal", addFx(0, 0.035)),
   skillNode("base-arrival", "base", "a2", "到達ボーナス", "flag", ["base-add-5"], "目的地に着くたび、経験値+10。", "unique", { kind: "unique" }),
   skillNode("base-add-6", "base", "b1", "電圧安定化", "wave", ["base-add-4"], "速度+3km/分（1Lvごと）。", "normal", addFx(3, 0)),
   skillNode("base-mult-3", "base", "b2", "補助演算回路", "satellite", ["base-add-6"], "経験値×1.012（1Lvごと）。", "normal", multFx(1, 1.012)),
-  skillNode("base-mult-6", "base", "c1", "核融合炉心", "core", ["base-morning"], "速度×1.276（1Lvごと）。", "normal", multFx(1.276, 1)),
+  skillNode("base-mult-6", "base", "c1", "核融合炉心", "core", ["base-morning"], "速度×1.233（1Lvごと）。", "normal", multFx(1.233, 1)),
   skillNode("base-tags", "base", "c2", "タグ多様性", "tag", ["base-mult-6"], "1日に2種類以上のタグを使うと、経験値+5%。", "unique", { kind: "unique" }),
   skillNode("base-mult-8", "base", "d1", "量子演算タンク", "comet", ["base-mult-5"], "経験値×1.016（1Lvごと）。", "normal", multFx(1, 1.016)),
 
   /* ===== ブースト性能（20ノード: ブースト倍率11・条件短縮3・ユニーク5・最終1） ===== */
-  skillNode("boost-rate-1", "boost", "s1", "ブースト回路 I", "flame", [], "ブースト倍率+0.002（1Lvごと）。", "normal", boostFx(0.002)),
+  skillNode("boost-rate-1", "boost", "s1", "ブースト回路 I", "flame", [], "ブースト倍率+0.008（1Lvごと）。", "normal", boostFx(0.008)),
   skillNode("boost-session-threshold", "boost", "s2", "セッション回数短縮", "repeat", ["boost-rate-1"], "セッションブーストの必要回数が5回→2回に減る（−1回/Lv、最大Lv.3）。", "normal", { kind: "session" }, 3),
-  skillNode("boost-rate-3", "boost", "s3", "ブースト回路 III", "flame", ["boost-session-threshold"], "ブースト倍率+0.004（1Lvごと）。", "normal", boostFx(0.004)),
+  skillNode("boost-rate-3", "boost", "s3", "ブースト回路 III", "flame", ["boost-session-threshold"], "ブースト倍率+0.016（1Lvごと）。", "normal", boostFx(0.016)),
   skillNode("boost-weekend", "boost", "s4", "週末航行", "ufo", ["boost-rate-3"], "土日の距離が+10%。", "unique", { kind: "unique" }),
   skillNode("boost-start", "boost", "s5", "集中開始短縮", "hourglass", ["boost-weekend"], "集中ブーストの開始時間が20分→15分に短くなる（−1分/Lv）。", "normal", { kind: "start" }),
-  skillNode("boost-rate-5", "boost", "s6", "ブースト回路 V", "flame", ["boost-start"], "ブースト倍率+0.006（1Lvごと）。", "normal", boostFx(0.006)),
+  skillNode("boost-rate-5", "boost", "s6", "ブースト回路 V", "flame", ["boost-start"], "ブースト倍率+0.024（1Lvごと）。", "normal", boostFx(0.024)),
   skillNode("boost-interval", "boost", "s7", "ブースト間隔短縮", "timer", ["boost-rate-5"], "集中ブーストの間隔が5分→4分に短くなる（−0.2分/Lv）。", "normal", { kind: "interval" }),
   skillNode("boost-night", "boost", "s8", "夜間飛行", "star", ["boost-interval"], "夜21時以降の距離が+10%。", "unique", { kind: "unique" }),
-  skillNode("boost-rate-7", "boost", "s9", "ブースト回路 VII", "flame", ["boost-night"], "ブースト倍率+0.008（1Lvごと）。", "normal", boostFx(0.008)),
-  skillNode("boost-rate-9", "boost", "s10", "ブースト回路 IX", "flame", ["boost-rate-7"], "ブースト倍率+0.012（1Lvごと）。", "normal", boostFx(0.012)),
-  skillNode("boost-rate-10", "boost", "s11", "ブースト回路 X", "flame", ["boost-rate-9"], "ブースト倍率+0.014（1Lvごと）。", "normal", boostFx(0.014)),
-  skillNode("boost-final", "boost", "s12", "ブースト・完全回路", "infinity", ["boost-rate-10"], "ブースト倍率+0.12になる最終スキル。", "final", boostFx(0.12)),
-  skillNode("boost-rate-2", "boost", "a1", "ブースト回路 II", "flame", ["boost-session-threshold"], "ブースト倍率+0.003（1Lvごと）。", "normal", boostFx(0.003)),
+  skillNode("boost-rate-7", "boost", "s9", "ブースト回路 VII", "flame", ["boost-night"], "ブースト倍率+0.032（1Lvごと）。", "normal", boostFx(0.032)),
+  skillNode("boost-rate-9", "boost", "s10", "ブースト回路 IX", "flame", ["boost-rate-7"], "ブースト倍率+0.048（1Lvごと）。", "normal", boostFx(0.048)),
+  skillNode("boost-rate-10", "boost", "s11", "ブースト回路 X", "flame", ["boost-rate-9"], "ブースト倍率+0.056（1Lvごと）。", "normal", boostFx(0.056)),
+  skillNode("boost-final", "boost", "s12", "ブースト・完全回路", "infinity", ["boost-rate-10"], "ブースト倍率+0.48になる最終スキル。", "final", boostFx(0.48)),
+  skillNode("boost-rate-2", "boost", "a1", "ブースト回路 II", "flame", ["boost-session-threshold"], "ブースト倍率+0.012（1Lvごと）。", "normal", boostFx(0.012)),
   skillNode("boost-daily-clear", "boost", "a2", "デイリー全達成ブースト", "flag", ["boost-rate-2"], "デイリーを全達成した日の距離が+15%。", "unique", { kind: "unique" }),
-  skillNode("boost-rate-4", "boost", "b1", "ブースト回路 IV", "flame", ["boost-start"], "ブースト倍率+0.005（1Lvごと）。", "normal", boostFx(0.005)),
+  skillNode("boost-rate-4", "boost", "b1", "ブースト回路 IV", "flame", ["boost-start"], "ブースト倍率+0.020（1Lvごと）。", "normal", boostFx(0.020)),
   skillNode("boost-streak", "boost", "b2", "連続航行", "layers", ["boost-rate-4"], "前日も記録がある日の距離が+10%。", "unique", { kind: "unique" }),
-  skillNode("boost-rate-6", "boost", "c1", "ブースト回路 VI", "flame", ["boost-night"], "ブースト倍率+0.007（1Lvごと）。", "normal", boostFx(0.007)),
+  skillNode("boost-rate-6", "boost", "c1", "ブースト回路 VI", "flame", ["boost-night"], "ブースト倍率+0.028（1Lvごと）。", "normal", boostFx(0.028)),
   skillNode("boost-long", "boost", "c2", "長距離航行", "comet", ["boost-rate-6"], "1回50分以上の集中の距離が+15%。", "unique", { kind: "unique" }),
-  skillNode("boost-rate-8", "boost", "d1", "ブースト回路 VIII", "flame", ["boost-rate-7"], "ブースト倍率+0.010（1Lvごと）。", "normal", boostFx(0.010)),
-  skillNode("boost-rate-11", "boost", "d2", "ブースト回路 XI", "flame", ["boost-rate-8"], "ブースト倍率+0.016（1Lvごと）。", "normal", boostFx(0.016)),
+  skillNode("boost-rate-8", "boost", "d1", "ブースト回路 VIII", "flame", ["boost-rate-7"], "ブースト倍率+0.040（1Lvごと）。", "normal", boostFx(0.040)),
+  skillNode("boost-rate-11", "boost", "d2", "ブースト回路 XI", "flame", ["boost-rate-8"], "ブースト倍率+0.064（1Lvごと）。", "normal", boostFx(0.064)),
 ];
 const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 // 前提条件: 基礎スキルは最大Lvまで上げ切らないと次へ進めない。ユニーク・最終はLv.1で完了。
@@ -431,7 +431,7 @@ function recordDistanceKm(record, sessionOrdinal, fx, recordDates) {
 }
 
 /* ---------- 星間航路：距離システム ----------
-   基本は勉強1分 = 1km。基礎性能で速度(km/分)が上がり（全取得で約7,860km/分）、
+   基本は勉強1分 = 1km。基礎性能で速度(km/分)が上がり（全取得で約3,949km/分）、
    ブースト性能の段階ボーナスが記録ごとの距離に割合で加わる。
    目的地までの距離は実距離のままで、全スキル取得＋継続勉強で海王星へ到達できる。 */
 const START_PLACE = { id: "earth", name: "EARTH", km: 0, realKm: 0, color: "#3a7bd5", color2: "#7db3e8", desc: "地球", area: "宇宙" };
