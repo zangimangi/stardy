@@ -498,6 +498,9 @@ function applyBgTheme() {
   let id = selected === "auto" ? nextDestination().id : selected;
   if (selected !== "auto" && !bgThemeUnlocked(id)) id = "earth";
   document.body.dataset.bgTheme = id;
+  const img = window.BG_THEME_IMAGES && window.BG_THEME_IMAGES[id];
+  if (img) document.body.style.setProperty("--theme-image", `url("${img}")`);
+  else document.body.style.removeProperty("--theme-image");
   const label = document.getElementById("windowTarget");
   if (label) {
     const place = BG_THEMES.find((p) => p.id === id);
@@ -505,6 +508,17 @@ function applyBgTheme() {
   }
   return selected;
 }
+let bgThemeImagesRequested = false;
+function loadBgThemeImages() {
+  if (bgThemeImagesRequested || window.BG_THEME_IMAGES) return;
+  bgThemeImagesRequested = true;
+  const script = document.createElement("script");
+  script.src = "bg-themes.js?v=26";
+  script.onload = () => { applyBgTheme(); renderBgThemes(); };
+  document.head.appendChild(script);
+}
+if ("requestIdleCallback" in window) requestIdleCallback(loadBgThemeImages, { timeout: 2500 });
+else window.addEventListener("load", () => setTimeout(loadBgThemeImages, 400));
 function renderBgThemes() {
   const current = applyBgTheme();
   const list = document.getElementById("bgThemeList");
@@ -522,13 +536,14 @@ function renderBgThemes() {
   list.innerHTML = autoBtn + BG_THEMES.map((p) => {
     const unlocked = bgThemeUnlocked(p.id);
     const selected = current === p.id;
+    const previewImg = window.BG_THEME_IMAGES && window.BG_THEME_IMAGES[p.id];
     return `<button type="button" class="bg-theme-btn ${selected ? "selected" : ""} ${unlocked ? "" : "locked"}"
         data-bg-theme="${p.id}" ${unlocked ? "" : "disabled"}
         aria-pressed="${selected}" aria-label="背景テーマ ${esc(p.name)}${unlocked ? "" : "（未到達）"}">
-      <span class="bg-theme-preview" style="background:
+      <span class="bg-theme-preview" style="background:${previewImg ? `url('${previewImg}') center/cover` : `
         radial-gradient(circle at 78% 118%, ${p.color2} 0, ${p.color} 42%, transparent 43%),
         radial-gradient(ellipse at 18% 0%, ${p.color}55, transparent 60%),
-        linear-gradient(180deg, #070b26, #04061a)">
+        linear-gradient(180deg, #070b26, #04061a)`}">
         ${unlocked ? "" : `<svg class="bg-theme-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`}
       </span>
       <span class="bg-theme-name">${esc(p.name)}</span>
