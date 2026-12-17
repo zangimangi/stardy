@@ -210,60 +210,60 @@ function skillNode(id, branch, slot, name, icon, cost, requires, desc, unique) {
 const SKILLS = [
   /* ===== 基礎性能上昇（速度倍率が最も素直に伸びる） =====
      入口の「基礎スピード」は1スキルをLv.1〜5で ×1.01 → ×1.02 → … → ×1.05 と段階上昇 */
-  skillNode("base-speed", "base", "s1", "基礎スピード", "gauge", 1, [], "進む距離の倍率（基礎スピード）が、レベルごとに×1.01／×1.02／×1.03／×1.04／×1.05になる。例：Lv.5なら勉強1分で1.05km進む"),
-  skillNode("base-xp-1", "base", "s2", "基礎回路の整流", "circuit", 1, ["base-speed"], "勉強で得る経験値が1レベルごとに+0.2%増える（最大+1%）。あわせて基礎スピードが1レベルごとに約×1.009上がる"),
-  skillNode("base-speed-plus-1", "base", "s3", "推進コイル微調整", "coil", 1, ["base-xp-1"], "基礎スピードが1レベルごとに約×1.016上がる（最大で約×1.08）"),
-  skillNode("base-daily-plus", "base", "s4", "デイリー拡張端子", "list", 2, ["base-speed-plus-1"], "1日に出るデイリーが3つから4つに増える。あわせて基礎スピードが×1.19になる", true),
-  skillNode("base-speed-plus-2", "base", "s5", "推進コイル増幅", "coil", 1, ["base-daily-plus"], "基礎スピードが1レベルごとに約×1.033上がる（最大で約×1.18）"),
-  skillNode("base-side-xp-3", "base", "s6", "高効率変換器", "chip", 1, ["base-speed-plus-2"], "勉強で得る経験値が1レベルごとに+0.4%増える（最大+2%）。あわせて基礎スピードが1レベルごとに約×1.042上がる"),
-  skillNode("base-side-speed", "base", "s7", "予備スラスター", "ship", 1, ["base-side-xp-3"], "基礎スピードが1レベルごとに約×1.052上がる（最大で約×1.29）"),
-  skillNode("base-unique-xp", "base", "s8", "経験値増幅コア", "spark", 2, ["base-side-speed"], "すべての経験値（勉強・デイリー）が+3%増える。あわせて基礎スピードが×1.58になる", true),
-  skillNode("base-speed-final", "base", "s9", "最終推進コイル", "core", 1, ["base-unique-xp"], "基礎スピードが1レベルごとに約×1.074上がる（最大で約×1.43）"),
-  skillNode("base-complete", "base", "s10", "基礎性能・完全回路", "core", 3, ["base-speed-final"], "基礎スピードが×1.84になる", true),
-  skillNode("base-side-xp-1", "base", "a1", "補助電源", "bolt", 1, ["base-speed"], "勉強で得る経験値が1レベルごとに+0.2%増える（最大+1%）。あわせて基礎スピードが1レベルごとに約×1.009上がる"),
-  skillNode("base-arrival", "base", "a2", "到達信号増幅器", "flag", 2, ["base-side-xp-1"], "目的地（ISSやMOONなど）に到達するたび、経験値を+10もらえる。あわせて基礎スピードが×1.12になる", true),
-  skillNode("base-side-xp-2", "base", "b1", "電圧安定化", "wave", 1, ["base-daily-plus"], "勉強で得る経験値が1レベルごとに+0.2%増える（最大+1%）。あわせて基礎スピードが1レベルごとに約×1.033上がる"),
-  skillNode("base-xp-resonance", "base", "b2", "基礎XP共鳴", "spark", 2, ["base-side-xp-2"], "勉強で得る経験値が+2%増える。あわせて基礎スピードが×1.36になる", true),
-  skillNode("base-aux-speed", "base", "c1", "補助推進回路", "satellite", 1, ["base-unique-xp"], "基礎スピードが1レベルごとに約×1.074上がる（最大で約×1.43）"),
-  skillNode("base-unique-xp-2", "base", "c2", "経験値増幅コアII", "spark", 3, ["base-aux-speed"], "すべての経験値（勉強・デイリー）がさらに+3%増える。あわせて基礎スピードが×1.84になる", true),
+  skillNode("base-speed", "base", "s1", "基礎スピード", "gauge", 1, [], "進む距離が×1.01〜×1.05になる（1Lvごとに+0.01）。"),
+  skillNode("base-xp-1", "base", "s2", "基礎回路の整流", "circuit", 1, ["base-speed"], "勉強の経験値が+0.2%/Lv（最大+1%）。"),
+  skillNode("base-speed-plus-1", "base", "s3", "推進コイル微調整", "coil", 1, ["base-xp-1"], "基礎スピードが上がる（最大で約×1.08）。"),
+  skillNode("base-daily-plus", "base", "s4", "デイリー拡張端子", "list", 2, ["base-speed-plus-1"], "デイリーが3つ→4つに増える。", true),
+  skillNode("base-speed-plus-2", "base", "s5", "推進コイル増幅", "coil", 1, ["base-daily-plus"], "基礎スピードが上がる（最大で約×1.18）。"),
+  skillNode("base-side-xp-3", "base", "s6", "高効率変換器", "chip", 1, ["base-speed-plus-2"], "勉強の経験値が+0.4%/Lv（最大+2%）。"),
+  skillNode("base-side-speed", "base", "s7", "予備スラスター", "ship", 1, ["base-side-xp-3"], "基礎スピードが上がる（最大で約×1.29）。"),
+  skillNode("base-unique-xp", "base", "s8", "経験値増幅コア", "spark", 2, ["base-side-speed"], "すべての経験値が+3%。", true),
+  skillNode("base-speed-final", "base", "s9", "最終推進コイル", "core", 1, ["base-unique-xp"], "基礎スピードが上がる（最大で約×1.43）。"),
+  skillNode("base-complete", "base", "s10", "基礎性能・完全回路", "core", 3, ["base-speed-final"], "基礎スピードが大きく上がる（×1.84）。", true),
+  skillNode("base-side-xp-1", "base", "a1", "補助電源", "bolt", 1, ["base-speed"], "勉強の経験値が+0.2%/Lv（最大+1%）。"),
+  skillNode("base-arrival", "base", "a2", "到達信号増幅器", "flag", 2, ["base-side-xp-1"], "目的地に着くたび、経験値+10。", true),
+  skillNode("base-side-xp-2", "base", "b1", "電圧安定化", "wave", 1, ["base-daily-plus"], "勉強の経験値が+0.2%/Lv（最大+1%）。"),
+  skillNode("base-xp-resonance", "base", "b2", "基礎XP共鳴", "spark", 2, ["base-side-xp-2"], "勉強の経験値が+2%。", true),
+  skillNode("base-aux-speed", "base", "c1", "補助推進回路", "satellite", 1, ["base-unique-xp"], "基礎スピードが上がる（最大で約×1.43）。"),
+  skillNode("base-unique-xp-2", "base", "c2", "経験値増幅コアII", "spark", 3, ["base-aux-speed"], "すべての経験値がさらに+3%。", true),
 
   /* ===== セッションブースト（繰り返しで速度も伸びる） ===== */
-  skillNode("ses-repeat-1", "session", "s1", "リピート回路 I", "repeat", 1, [], "その日2回目以降の勉強では、経験値が1レベルごとに+0.6%増える（最大+3%）。あわせて基礎スピードが1レベルごとに約×1.002上がる"),
-  skillNode("ses-cycle-1", "session", "s2", "サイクル同期 I", "timer", 1, ["ses-repeat-1"], "集中と休憩のサイクルを完了するごとに、その勉強の経験値が1レベルごとに+0.2%ずつ増える（1サイクルあたり最大+1%、合計上限+5%）。あわせて基礎スピードが1レベルごとに約×1.006上がる"),
-  skillNode("ses-flat-1", "session", "s3", "記録ボーナス端子", "chip", 1, ["ses-cycle-1"], "勉強を記録するたび、経験値が1レベルごとに+0.2追加される（最大+1）。あわせて基礎スピードが1レベルごとに約×1.011上がる"),
-  skillNode("ses-daily-xp", "session", "s4", "デイリー信号増幅", "flag", 2, ["ses-flat-1"], "デイリー達成でもらえる経験値が+5%増える。あわせて基礎スピードが×1.13になる", true),
-  skillNode("ses-repeat-2", "session", "s5", "リピート回路 II", "repeat", 1, ["ses-daily-xp"], "その日2回目以降の勉強の経験値が、さらに1レベルごとに+0.6%増える（リピート回路Iと合わせて最大+6%）。あわせて基礎スピードが1レベルごとに約×1.023上がる"),
-  skillNode("ses-cycle-2", "session", "s6", "サイクル同期 II", "timer", 1, ["ses-repeat-2"], "完了サイクルごとの経験値アップが、さらに1レベルごとに+0.2%増える（サイクル同期Iと合わせて1サイクルあたり最大+2%、合計上限+10%）。あわせて基礎スピードが1レベルごとに約×1.030上がる"),
-  skillNode("ses-repeat-dist", "session", "s7", "反復推進", "ship", 1, ["ses-cycle-2"], "その日2回目以降の勉強では、進む距離が1レベルごとに+6%増える（最大+30%）。あわせて基礎スピードが1レベルごとに約×1.037上がる"),
-  skillNode("ses-third", "session", "s8", "トリプルセッション", "layers", 2, ["ses-repeat-dist"], "その日3回目以降の勉強では、経験値が+5%増える。あわせて基礎スピードが×1.38になる", true),
-  skillNode("ses-repeat-3", "session", "s9", "リピート回路 III", "repeat", 1, ["ses-third"], "その日2回目以降の勉強の経験値が、さらに1レベルごとに+0.8%増える（リピート回路I・IIと合わせて最大+10%）。あわせて基礎スピードが1レベルごとに約×1.052上がる"),
-  skillNode("ses-final", "session", "s10", "無限反復エンジン", "infinity", 3, ["ses-repeat-3"], "その日2回目以降の勉強では、経験値がさらに+5%（合計最大+15%）、進む距離がさらに+20%（反復推進と合わせて最大+50%）増える。あわせて基礎スピードが×1.54になる", true),
-  skillNode("ses-first", "session", "a1", "起動ブースト", "bolt", 1, ["ses-cycle-1"], "その日最初の勉強では、経験値が1レベルごとに+0.6%増える（最大+3%）。あわせて基礎スピードが1レベルごとに約×1.011上がる"),
-  skillNode("ses-tags", "session", "a2", "タグ共鳴", "tag", 2, ["ses-first"], "その日に2種類以上のタグで勉強すると、その日の経験値が+5%増える。あわせて基礎スピードが×1.13になる", true),
-  skillNode("ses-cycle-dist", "session", "b1", "サイクル推進", "spiral", 1, ["ses-repeat-2"], "完了サイクルごとに、その勉強で進む距離が1レベルごとに+2%ずつ増える（1サイクルあたり最大+10%、合計上限+30%）。あわせて基礎スピードが1レベルごとに約×1.030上がる"),
-  skillNode("ses-weekend", "session", "b2", "週末航行モード", "ufo", 2, ["ses-cycle-dist"], "土曜・日曜の経験値が+5%増える。あわせて基礎スピードが×1.31になる", true),
-  skillNode("ses-flat-2", "session", "c1", "記録ボーナス増設", "chip", 1, ["ses-third"], "勉強を記録するたびの追加経験値が、さらに1レベルごとに+0.2増える（記録ボーナス端子と合わせて最大+2）。あわせて基礎スピードが1レベルごとに約×1.052上がる"),
-  skillNode("ses-daily-plus", "session", "c2", "デイリー二重拡張", "list", 3, ["ses-flat-2"], "1日に出るデイリーがさらに1つ増えて、最大5つになる。あわせて基礎スピードが×1.54になる", true),
+  skillNode("ses-repeat-1", "session", "s1", "リピート回路 I", "repeat", 1, [], "その日2回目以降の経験値が+0.6%/Lv（最大+3%）。"),
+  skillNode("ses-cycle-1", "session", "s2", "サイクル同期 I", "timer", 1, ["ses-repeat-1"], "サイクル完了ごとに経験値+0.2%/Lv（上限+5%）。"),
+  skillNode("ses-flat-1", "session", "s3", "記録ボーナス端子", "chip", 1, ["ses-cycle-1"], "記録のたび、経験値+0.2/Lv（最大+1）。"),
+  skillNode("ses-daily-xp", "session", "s4", "デイリー信号増幅", "flag", 2, ["ses-flat-1"], "デイリーの経験値が+5%。", true),
+  skillNode("ses-repeat-2", "session", "s5", "リピート回路 II", "repeat", 1, ["ses-daily-xp"], "その日2回目以降の経験値がさらに+0.6%/Lv（合計最大+6%）。"),
+  skillNode("ses-cycle-2", "session", "s6", "サイクル同期 II", "timer", 1, ["ses-repeat-2"], "サイクル完了ごとの経験値がさらに+0.2%/Lv（上限+10%）。"),
+  skillNode("ses-repeat-dist", "session", "s7", "反復推進", "ship", 1, ["ses-cycle-2"], "その日2回目以降、進む距離が+6%/Lv（最大+30%）。"),
+  skillNode("ses-third", "session", "s8", "トリプルセッション", "layers", 2, ["ses-repeat-dist"], "その日3回目以降の経験値が+5%。", true),
+  skillNode("ses-repeat-3", "session", "s9", "リピート回路 III", "repeat", 1, ["ses-third"], "その日2回目以降の経験値がさらに+0.8%/Lv（合計最大+10%）。"),
+  skillNode("ses-final", "session", "s10", "無限反復エンジン", "infinity", 3, ["ses-repeat-3"], "その日2回目以降、経験値+5%・距離+20%（合計最大+15%・+50%）。", true),
+  skillNode("ses-first", "session", "a1", "起動ブースト", "bolt", 1, ["ses-cycle-1"], "その日最初の経験値が+0.6%/Lv（最大+3%）。"),
+  skillNode("ses-tags", "session", "a2", "タグ共鳴", "tag", 2, ["ses-first"], "1日に2種類以上のタグを使うと、経験値+5%。", true),
+  skillNode("ses-cycle-dist", "session", "b1", "サイクル推進", "spiral", 1, ["ses-repeat-2"], "サイクル完了ごとに、進む距離が+2%/Lv（上限+30%）。"),
+  skillNode("ses-weekend", "session", "b2", "週末航行モード", "ufo", 2, ["ses-cycle-dist"], "土日の経験値が+5%。", true),
+  skillNode("ses-flat-2", "session", "c1", "記録ボーナス増設", "chip", 1, ["ses-third"], "記録のたび、経験値がさらに+0.2/Lv（合計最大+2）。"),
+  skillNode("ses-daily-plus", "session", "c2", "デイリー二重拡張", "list", 3, ["ses-flat-2"], "デイリーがさらに1つ増え、最大5つになる。", true),
 
   /* ===== 連続時間ブースト（継続で速度も伸びる） ===== */
-  skillNode("con-streak-1", "continuity", "s1", "集中ブースト I", "flame", 1, [], "集中30分から一定間隔（最初は5分ごと、間隔短縮スキルで最短3分ごと）でブーストが1段階上がり（最大20段階）、その集中で進む距離が増える。このスキルは1段階あたりの上がり幅を1レベルごとに+0.04%増やす（最大+0.2%）。全スキル最大では1段階+3.5%、20段階で距離×1.70になる。あわせて基礎スピードが1レベルごとに約×1.002上がる"),
-  skillNode("con-long-25", "continuity", "s2", "集中ブースト II", "hourglass", 1, ["con-streak-1"], "集中30分から一定間隔（最初は5分ごと、間隔短縮スキルで最短3分ごと）でブーストが1段階上がり（最大20段階）、その集中で進む距離が増える。このスキルは1段階あたりの上がり幅を1レベルごとに+0.06%増やす（最大+0.3%）。全スキル最大では1段階+3.5%、20段階で距離×1.70になる。あわせて基礎スピードが1レベルごとに約×1.006上がる"),
-  skillNode("con-streak-2", "continuity", "s3", "集中ブースト III", "flame", 1, ["con-long-25"], "集中30分から一定間隔（最初は5分ごと、間隔短縮スキルで最短3分ごと）でブーストが1段階上がり（最大20段階）、その集中で進む距離が増える。このスキルは1段階あたりの上がり幅を1レベルごとに+0.04%増やす（最大+0.2%）。全スキル最大では1段階+3.5%、20段階で距離×1.70になる。あわせて基礎スピードが1レベルごとに約×1.011上がる"),
-  skillNode("con-streak-cap", "continuity", "s4", "集中ブースト IV", "chart", 2, ["con-streak-2"], "集中30分から一定間隔（最初は5分ごと、間隔短縮スキルで最短3分ごと）でブーストが1段階上がり（最大20段階）、その集中で進む距離が増える。このスキルは1段階あたりの上がり幅を+0.3%増やす。全スキル最大では1段階+3.5%、20段階で距離×1.70になる。あわせて基礎スピードが×1.13になる", true),
-  skillNode("con-long-50", "continuity", "s5", "集中ブースト V", "hourglass", 1, ["con-streak-cap"], "集中30分から一定間隔（最初は5分ごと、間隔短縮スキルで最短3分ごと）でブーストが1段階上がり（最大20段階）、その集中で進む距離が増える。このスキルは1段階あたりの上がり幅を1レベルごとに+0.08%増やす（最大+0.4%）。全スキル最大では1段階+3.5%、20段階で距離×1.70になる。あわせて基礎スピードが1レベルごとに約×1.023上がる"),
-  skillNode("con-streak-dist", "continuity", "s6", "集中ブースト VI", "ship", 1, ["con-long-50"], "集中30分から一定間隔（最初は5分ごと、間隔短縮スキルで最短3分ごと）でブーストが1段階上がり（最大20段階）、その集中で進む距離が増える。このスキルは1段階あたりの上がり幅を1レベルごとに+0.08%増やす（最大+0.4%）。全スキル最大では1段階+3.5%、20段階で距離×1.70になる。あわせて基礎スピードが1レベルごとに約×1.030上がる"),
-  skillNode("con-long-90", "continuity", "s7", "集中ブースト VIII", "scope", 1, ["con-streak-dist"], "集中30分から一定間隔（最初は5分ごと、間隔短縮スキルで最短3分ごと）でブーストが1段階上がり（最大20段階）、その集中で進む距離が増える。このスキルは1段階あたりの上がり幅を1レベルごとに+0.08%増やす（最大+0.4%）。全スキル最大では1段階+3.5%、20段階で距離×1.70になる。あわせて基礎スピードが1レベルごとに約×1.037上がる"),
-  skillNode("con-unique-xp", "continuity", "s8", "経験値共鳴コア", "spark", 2, ["con-long-90"], "すべての経験値（勉強・デイリー）が+3%増える。あわせて基礎スピードが×1.38になる", true),
-  skillNode("con-streak-3", "continuity", "s9", "集中ブースト IX", "flame", 1, ["con-unique-xp"], "集中30分から一定間隔（最初は5分ごと、間隔短縮スキルで最短3分ごと）でブーストが1段階上がり（最大20段階）、その集中で進む距離が増える。このスキルは1段階あたりの上がり幅を1レベルごとに+0.06%増やす（最大+0.3%）。全スキル最大では1段階+3.5%、20段階で距離×1.70になる。あわせて基礎スピードが1レベルごとに約×1.052上がる"),
-  skillNode("con-final", "continuity", "s10", "集中ブースト XI", "infinity", 3, ["con-streak-3"], "集中30分から一定間隔（最初は5分ごと、間隔短縮スキルで最短3分ごと）でブーストが1段階上がり（最大20段階）、その集中で進む距離が増える。このスキルは1段階あたりの上がり幅を+0.3%増やす。全スキル最大では1段階+3.5%、20段階で距離×1.70になる。あわせて基礎スピードが×1.54になる", true),
-  skillNode("con-dawn", "continuity", "a1", "暁と黄昏", "horizon", 1, ["con-long-25"], "朝9時前、または夜21時以降の経験値が1レベルごとに+1%増える（最大+5%）。あわせて基礎スピードが1レベルごとに約×1.011上がる"),
-  skillNode("con-daily-xp", "continuity", "a2", "デイリー継続増幅", "flag", 2, ["con-dawn"], "デイリー達成でもらえる経験値が+5%増える。あわせて基礎スピードが×1.13になる", true),
-  skillNode("con-side-streak", "continuity", "b1", "集中ブースト VII", "circuit", 1, ["con-long-50"], "集中30分から一定間隔（最初は5分ごと、間隔短縮スキルで最短3分ごと）でブーストが1段階上がり（最大20段階）、その集中で進む距離が増える。このスキルは1段階あたりの上がり幅を1レベルごとに+0.04%増やす（最大+0.2%）。全スキル最大では1段階+3.5%、20段階で距離×1.70になる。あわせて基礎スピードが1レベルごとに約×1.030上がる"),
-  skillNode("con-arrival", "continuity", "b2", "到達記念回路", "planet", 2, ["con-side-streak"], "目的地（ISSやMOONなど）に到達するたび、経験値を+10もらえる。あわせて基礎スピードが×1.31になる", true),
-  skillNode("con-long-25-plus", "continuity", "c1", "集中ブースト X", "coil", 1, ["con-unique-xp"], "集中30分から一定間隔（最初は5分ごと、間隔短縮スキルで最短3分ごと）でブーストが1段階上がり（最大20段階）、その集中で進む距離が増える。このスキルは1段階あたりの上がり幅を1レベルごとに+0.06%増やす（最大+0.3%）。全スキル最大では1段階+3.5%、20段階で距離×1.70になる。あわせて基礎スピードが1レベルごとに約×1.052上がる"),
-  skillNode("con-weekly", "continuity", "c2", "集中ブースト XII", "calendar", 3, ["con-long-25-plus"], "集中30分から一定間隔（最初は5分ごと、間隔短縮スキルで最短3分ごと）でブーストが1段階上がり（最大20段階）、その集中で進む距離が増える。このスキルは1段階あたりの上がり幅を+0.2%増やす。全スキル最大では1段階+3.5%、20段階で距離×1.70になる。あわせて基礎スピードが×1.54になる", true),
-  skillNode("con-interval", "continuity", "d1", "ブースト間隔短縮", "timer", 1, ["con-long-90"], "集中ブーストの段階が上がる間隔が短くなる。開始は30分のまま、間隔は1レベルごとに0.2分ずつ短くなり、5分ごと→4.8分→4.6分→4.4分→4.2分→4分ごとになる。段階の上限は20段階のままなので、最大倍率は変わらず、より短い集中で上限に近づく"),
-  skillNode("con-interval-plus", "continuity", "d2", "ブースト間隔短縮・改", "timer", 1, ["con-interval"], "集中ブーストの段階が上がる間隔がさらに短くなる。開始は30分のまま、間隔は4分ごと→3分ごとになる。段階の上限は20段階のままなので、最大倍率は変わらず、87分以上の集中で上限（全スキル最大で距離×1.70）に達する", true),
+  skillNode("con-streak-1", "continuity", "s1", "集中ブースト I", "flame", 1, [], "集中30分以上のブーストが、1段階あたり+0.04%/Lv強くなる（最大+0.2%）。"),
+  skillNode("con-long-25", "continuity", "s2", "集中ブースト II", "hourglass", 1, ["con-streak-1"], "集中30分以上のブーストが、1段階あたり+0.06%/Lv強くなる（最大+0.3%）。"),
+  skillNode("con-streak-2", "continuity", "s3", "集中ブースト III", "flame", 1, ["con-long-25"], "集中30分以上のブーストが、1段階あたり+0.04%/Lv強くなる（最大+0.2%）。"),
+  skillNode("con-streak-cap", "continuity", "s4", "集中ブースト IV", "chart", 2, ["con-streak-2"], "集中30分以上のブーストが、1段階あたり+0.3%強くなる。", true),
+  skillNode("con-long-50", "continuity", "s5", "集中ブースト V", "hourglass", 1, ["con-streak-cap"], "集中30分以上のブーストが、1段階あたり+0.08%/Lv強くなる（最大+0.4%）。"),
+  skillNode("con-streak-dist", "continuity", "s6", "集中ブースト VI", "ship", 1, ["con-long-50"], "集中30分以上のブーストが、1段階あたり+0.08%/Lv強くなる（最大+0.4%）。"),
+  skillNode("con-long-90", "continuity", "s7", "集中ブースト VIII", "scope", 1, ["con-streak-dist"], "集中30分以上のブーストが、1段階あたり+0.08%/Lv強くなる（最大+0.4%）。"),
+  skillNode("con-unique-xp", "continuity", "s8", "経験値共鳴コア", "spark", 2, ["con-long-90"], "すべての経験値が+3%。", true),
+  skillNode("con-streak-3", "continuity", "s9", "集中ブースト IX", "flame", 1, ["con-unique-xp"], "集中30分以上のブーストが、1段階あたり+0.06%/Lv強くなる（最大+0.3%）。"),
+  skillNode("con-final", "continuity", "s10", "集中ブースト XI", "infinity", 3, ["con-streak-3"], "集中30分以上のブーストが、1段階あたり+0.3%強くなる。", true),
+  skillNode("con-dawn", "continuity", "a1", "暁と黄昏", "horizon", 1, ["con-long-25"], "朝9時前・夜21時以降の経験値が+1%/Lv（最大+5%）。"),
+  skillNode("con-daily-xp", "continuity", "a2", "デイリー継続増幅", "flag", 2, ["con-dawn"], "デイリーの経験値が+5%。", true),
+  skillNode("con-side-streak", "continuity", "b1", "集中ブースト VII", "circuit", 1, ["con-long-50"], "集中30分以上のブーストが、1段階あたり+0.04%/Lv強くなる（最大+0.2%）。"),
+  skillNode("con-arrival", "continuity", "b2", "到達記念回路", "planet", 2, ["con-side-streak"], "目的地に着くたび、経験値+10。", true),
+  skillNode("con-long-25-plus", "continuity", "c1", "集中ブースト X", "coil", 1, ["con-unique-xp"], "集中30分以上のブーストが、1段階あたり+0.06%/Lv強くなる（最大+0.3%）。"),
+  skillNode("con-weekly", "continuity", "c2", "集中ブースト XII", "calendar", 3, ["con-long-25-plus"], "集中30分以上のブーストが、1段階あたり+0.2%強くなる。", true),
+  skillNode("con-interval", "continuity", "d1", "ブースト間隔短縮", "timer", 1, ["con-long-90"], "ブースト段階の間隔が5分→4分に短くなる（−0.2分/Lv）。"),
+  skillNode("con-interval-plus", "continuity", "d2", "ブースト間隔短縮・改", "timer", 1, ["con-interval"], "ブースト段階の間隔が4分→3分に短くなる。", true),
 ];
 const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 // 前提条件: 基礎スキルはLv.5まで上げ切らないと次へ進めない。ユニークはLv.1で完了。
@@ -1123,10 +1123,11 @@ function skillSpeedText(skill, rank) {
   }
   const factor = SPEED_FACTORS[skill.id];
   if (!factor) return "変化なし";
+  const fmt = (v) => `×${v < 1.1 ? v.toFixed(3) : v.toFixed(2)}`;
   const cur = Math.pow(factor, rank / skill.maxRank);
-  if (rank >= skill.maxRank) return `このスキルで ×${cur.toFixed(2)}`;
+  if (rank >= skill.maxRank) return `このスキルで ${fmt(cur)}`;
   const next = Math.pow(factor, (rank + 1) / skill.maxRank);
-  return `このスキルで ×${cur.toFixed(2)} → ×${next.toFixed(2)}`;
+  return `このスキルで ${fmt(cur)} → ${fmt(next)}`;
 }
 function renderSkillDetail() {
   const popup = document.getElementById("skillPopup");
@@ -1154,13 +1155,9 @@ function renderSkillDetail() {
     </div>
     <p class="skill-detail-desc">${esc(skill.desc)}</p>
     <dl class="skill-popup-meta">
-      <div><dt>現在の効果</dt><dd>${rank === 0 ? "未取得（効果なし）" : skill.unique ? "取得済み（上の効果が有効）" : `Lv.${rank} 分（最大効果の${Math.round(rank / skill.maxRank * 100)}%）`}</dd></div>
-      <div><dt>次のレベル</dt><dd>${rank >= skill.maxRank ? "最大レベル" : skill.unique ? "取得すると上の効果が有効になる" : `Lv.${rank + 1} 分（最大効果の${Math.round((rank + 1) / skill.maxRank * 100)}%）`}</dd></div>
-      <div><dt>基礎スピード</dt><dd>${skillSpeedText(skill, rank)}</dd></div>
-    </dl>
-    <dl class="skill-popup-meta">
       <div><dt>レベル</dt><dd>${levelText}</dd></div>
-      <div><dt>前提</dt><dd>${esc(prereqText)}</dd></div>
+      ${skill.id === "base-speed" || SPEED_FACTORS[skill.id] ? `<div><dt>基礎スピード</dt><dd>${skillSpeedText(skill, rank)}</dd></div>` : ""}
+      ${skill.requires.length ? `<div><dt>前提</dt><dd>${esc(prereqText)}</dd></div>` : ""}
     </dl>
     ${reason ? `<p class="skill-popup-reason">${esc(reason)}</p>` : ""}
     <button type="button" id="skillBuyBtn" class="btn ${canBuy ? "go" : "ghost"} skill-popup-buy" ${canBuy ? "" : "disabled"}>
