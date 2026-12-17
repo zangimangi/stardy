@@ -790,3 +790,4 @@ body::after {
 .zoom-rocket{font-size:34px}
 .zoom-bar-bg{fill:rgba(120,150,255,.18)}
 .zoom-bar-fill{fill:#ffd76a}
+.map-body.dim.map-labels{opacity:.78}

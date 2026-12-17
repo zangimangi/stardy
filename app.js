@@ -286,21 +286,22 @@ function renderProgress() {
   const labelFor = (b, done, isCur, isNext) => {
     const p = b.p;
     let lx = b.x, ly = b.y + b.r + 19, anchor = "middle";
-    if (p.id === "moon") { lx = b.x - 10; ly = b.y + 23; anchor = "end"; }
-    else if (p.id === "iss") { lx = b.x + 10; ly = b.y + 20; anchor = "start"; }
-    else if (p.id === "sun") { ly = b.y + b.r + 21; }
+    if (p.id === "moon") { lx = b.x - 14; ly = b.y - 12; anchor = "end"; }
+    else if (p.id === "iss") { lx = b.x + 16; ly = b.y - 14; anchor = "start"; }
+    else if (p.id === "sun") { lx = b.x + 18; ly = b.y + b.r + 24; }
     else if (p.id === "jupiter") { lx = b.x - b.r - 8; ly = b.y + 5; anchor = "end"; }
     else if (p.id === "saturn") { ly = b.y - b.r - 16; }
     else if (p.id === "neptune") { lx = b.x + 4; ly = b.y + b.r + 20; }
     else if (p.id === "uranus") { ly = b.y + b.r + 20; }
-    else if (p.id === "mercury") { lx = b.x - b.r - 7; ly = b.y + 5; anchor = "end"; }
+    else if (p.id === "mercury") { lx = b.x - 6; ly = b.y - b.r - 14; anchor = "end"; }
     else if (p.id === "venus") { ly = b.y - b.r - 13; }
     else if (p.id === "mars") { ly = b.y - b.r - 13; }
     lx = Math.max(8, Math.min(W - 8, lx));
-    const sub = p.id === "earth" ? "出発地点" : isCur ? "現在地" : done ? "到達済み" : isNext ? "次の目的地" : fmtKm(p.km);
+    const showSub = isCur || isNext;
+    const sub = isCur ? (p.id === "earth" ? "現在地・出発地点" : "現在地") : "次の目的地";
     const subY = ly < b.y ? ly - 16 : ly + 16;
     return `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" class="map-label" text-anchor="${anchor}">${esc(p.name)}</text>` +
-      `<text x="${lx.toFixed(1)}" y="${subY.toFixed(1)}" class="map-sub" text-anchor="${anchor}">${esc(sub)}</text>`;
+      (showSub ? `<text x="${lx.toFixed(1)}" y="${subY.toFixed(1)}" class="map-sub" text-anchor="${anchor}">${esc(sub)}</text>` : "");
   };
   const bodySvg = bodies.map((b) => {
     const p = b.p;
@@ -328,8 +329,14 @@ function renderProgress() {
       ${isNext ? `<circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${(b.r + 10).toFixed(1)}" class="map-pulse"/><circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${(b.r + 16).toFixed(1)}" class="map-next-ring"/>` : ""}
       ${art}
       ${isCur ? `<text x="${(b.x + b.r + 8).toFixed(1)}" y="${(b.y + b.r + 22).toFixed(1)}" class="map-rocket">🚀</text>` : ""}
-      ${labelFor(b, done, isCur, isNext)}
     </g>`;
+  }).join("");
+  const labelSvg = bodies.map((b) => {
+    const p = b.p;
+    const done = p.id === "earth" || reached.some((r) => r.id === p.id);
+    const isCur = cur.id === p.id;
+    const isNext = next && next.id === p.id;
+    return `<g class="map-body map-labels ${done ? "reached" : "locked"} ${isCur ? "current" : ""} ${isNext ? "next" : ""} ${!isCur && !isNext ? "dim" : ""}" data-body="${p.id}">${labelFor(b, done, isCur, isNext)}</g>`;
   }).join("");
   const defs = all.map((p) => `<radialGradient id="grad-${p.id}" cx="34%" cy="30%" r="82%">
       <stop offset="0%" stop-color="${p.color2}"/><stop offset="55%" stop-color="${p.color}"/><stop offset="100%" stop-color="#0a0e2a"/>
@@ -393,7 +400,7 @@ function renderProgress() {
       `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>${defs}</defs>
         <ellipse cx="150" cy="105" rx="230" ry="120" fill="url(#nebulaA)"/>
         <ellipse cx="640" cy="400" rx="250" ry="130" fill="url(#nebulaB)"/>
-        ${stars}${orbits}${bodySvg}
+        ${stars}${orbits}${bodySvg}${labelSvg}
       </svg>`;
   }
   const mapEl = document.getElementById("spaceMap");
