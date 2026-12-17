@@ -738,3 +738,7 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: var(--hud-
 .graph-tooltip .tt-row{display:flex;align-items:center;gap:6px;padding:1px 0}
 .graph-tooltip .tt-row strong{margin-left:auto}
 .graph-tooltip .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.month-graph{height:182px;padding:8px 0 22px;box-sizing:border-box;align-items:stretch}
+.month-graph::after{bottom:21px}
+.graph-col{height:100%;padding-bottom:0;justify-content:flex-end}
+.graph-col .g-label{bottom:-20px}
