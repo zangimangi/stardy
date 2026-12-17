@@ -147,15 +147,15 @@ const ALL_CLEAR_BONUS_XP = 20;
 const START_PLACE = { id: "earth", name: "地球", km: 0, realKm: 0, color: "#3a7bd5", color2: "#7db3e8", desc: "出発地点", area: "宇宙" };
 const DESTINATIONS = [
   { id: "iss",     name: "ISS",    km: 400,   realKm: 400,        color: "#9fd8e8", color2: "#e8f6ff", desc: "国際宇宙ステーション", area: "宇宙" },
-  { id: "moon",    name: "月",     km: 1500,  realKm: 384400,     color: "#b8bcc9", color2: "#eef0f5", desc: "地球の衛星", area: "宇宙" },
-  { id: "venus",   name: "金星",   km: 3000,  realKm: 41900000,   color: "#d9a441", color2: "#f2d492", desc: "明けの明星", area: "宇宙" },
-  { id: "mars",    name: "火星",   km: 5000,  realKm: 78300000,   color: "#c1553b", color2: "#e08a63", desc: "赤い惑星", area: "宇宙" },
-  { id: "mercury", name: "水星",   km: 7000,  realKm: 91600000,   color: "#9a8f85", color2: "#c9beb2", desc: "太陽に最も近い惑星", area: "宇宙" },
-  { id: "sun",     name: "太陽",   km: 10000, realKm: 149600000,  color: "#e8760a", color2: "#ffc93a", desc: "太陽系の中心", area: "宇宙" },
-  { id: "jupiter", name: "木星",   km: 20000, realKm: 628000000,  color: "#c89b6d", color2: "#e8d3ae", desc: "太陽系最大の惑星", area: "宇宙" },
-  { id: "saturn",  name: "土星",   km: 35000, realKm: 1275000000, color: "#cbb26a", color2: "#efe0b0", desc: "環を持つ惑星", area: "宇宙" },
-  { id: "uranus",  name: "天王星", km: 60000, realKm: 2720000000, color: "#5fb8b5", color2: "#a8e0dd", desc: "横倒しの惑星", area: "宇宙" },
-  { id: "neptune", name: "海王星", km: 90000, realKm: 4350000000, color: "#3556c9", color2: "#7d9bf0", desc: "太陽系最果ての惑星", area: "宇宙" },
+  { id: "moon",    name: "月",     km: 384400,  realKm: 384400,     color: "#b8bcc9", color2: "#eef0f5", desc: "地球の衛星", area: "宇宙" },
+  { id: "venus",   name: "金星",   km: 41900000,  realKm: 41900000,   color: "#d9a441", color2: "#f2d492", desc: "明けの明星", area: "宇宙" },
+  { id: "mars",    name: "火星",   km: 78300000,  realKm: 78300000,   color: "#c1553b", color2: "#e08a63", desc: "赤い惑星", area: "宇宙" },
+  { id: "mercury", name: "水星",   km: 91600000,  realKm: 91600000,   color: "#9a8f85", color2: "#c9beb2", desc: "太陽に最も近い惑星", area: "宇宙" },
+  { id: "sun",     name: "太陽",   km: 149600000, realKm: 149600000,  color: "#e8760a", color2: "#ffc93a", desc: "太陽系の中心", area: "宇宙" },
+  { id: "jupiter", name: "木星",   km: 628000000, realKm: 628000000,  color: "#c89b6d", color2: "#e8d3ae", desc: "太陽系最大の惑星", area: "宇宙" },
+  { id: "saturn",  name: "土星",   km: 1275000000, realKm: 1275000000, color: "#cbb26a", color2: "#efe0b0", desc: "環を持つ惑星", area: "宇宙" },
+  { id: "uranus",  name: "天王星", km: 2720000000, realKm: 2720000000, color: "#5fb8b5", color2: "#a8e0dd", desc: "横倒しの惑星", area: "宇宙" },
+  { id: "neptune", name: "海王星", km: 4350000000, realKm: 4350000000, color: "#3556c9", color2: "#7d9bf0", desc: "太陽系最果ての惑星", area: "宇宙" },
 ];
 function totalStudyMinutes() {
   return Math.floor(state.records.reduce((a, r) => a + (r.durationSec || 0), 0) / 60);
@@ -244,7 +244,7 @@ function placeListHtml(dist, cur, reached) {
 
 /* 進捗タブ：航路マップ（主要地点を対数スケールで配置し、現在地マーカーを移動） */
 const MAP_PLACE_IDS = ["earth", "iss", "moon", "venus", "mars", "mercury", "sun", "jupiter", "saturn", "uranus", "neptune"];
-const MAP_MIN_KM = 400, MAP_MAX_KM = 90000;
+const MAP_MIN_KM = 400, MAP_MAX_KM = 4350000000;
 function placeMapX(km) {
   const lo = Math.log10(MAP_MIN_KM), hi = Math.log10(MAP_MAX_KM);
   return 92 + ((Math.log10(Math.max(km, MAP_MIN_KM)) - lo) / (hi - lo)) * 556; // 92..648
@@ -1060,12 +1060,20 @@ const statsCursor = (() => {
 })();
 let selectedDate = todayStr();
 
+let statsTagFilter = "all";
 function renderStats() {
   const { year, month } = statsCursor;
   document.getElementById("monthTitle").textContent = `${year}年${month + 1}月`;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}-`;
-  const monthRecords = state.records.filter((r) => r.date.startsWith(monthPrefix));
+  const allMonthRecords = state.records.filter((r) => r.date.startsWith(monthPrefix));
+  const monthRecords = statsTagFilter === "all" ? allMonthRecords : allMonthRecords.filter((r) => r.tagId === statsTagFilter);
+  const filterEl = document.getElementById("statsTagFilter");
+  filterEl.innerHTML = [`<button type="button" class="tag-chip ${statsTagFilter === "all" ? "selected" : ""}" data-filter="all">すべて</button>`,
+    ...state.tags.map((t) => `<button type="button" class="tag-chip ${statsTagFilter === t.id ? "selected" : ""}" data-filter="${esc(t.id)}"><span class="dot" style="background:${esc(t.color)}"></span>${esc(t.name)}</button>`)].join("");
+  filterEl.querySelectorAll("[data-filter]").forEach((b) => b.addEventListener("click", () => { statsTagFilter = b.dataset.filter; renderStats(); }));
+  const cumSec = state.records.filter((r) => statsTagFilter === "all" || r.tagId === statsTagFilter).reduce((s, r) => s + r.durationSec, 0);
+  document.getElementById("tagCumulative").textContent = `${statsTagFilter === "all" ? "全タグ" : tagById(statsTagFilter).name}の累計勉強時間：${formatDuration(cumSec)}`;
 
   const totalSec = monthRecords.reduce((s, r) => s + r.durationSec, 0);
   const studyDays = new Set(monthRecords.map((r) => r.date)).size;
