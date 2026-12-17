@@ -952,7 +952,7 @@ function renderSkillTree() {
     `<span class="level-pill">Lv.${info.level}</span>` +
     `<span class="skill-xp-wrap"><span class="xp-bar"><span class="xp-fill" style="width:${Math.round(info.progress * 100)}%"></span></span>` +
     `<span class="skill-xp-text">${fmtXp(info.inLevel)} / ${XP_PER_LEVEL} XP（次のレベルまで あと ${fmtXp(info.next - state.game.xp)} XP）</span></span>` +
-    `<span class="skill-sp">SP ${availableSp()}</span>`;
+    "";
   // 宇宙船の性能のみ、4値に統一して表示する
   const streakMult = streakMultiplier(days);
   const sessionBoostPct = Math.round((fx.repeatXpBonus + fx.thirdPlusBonus) * 100);
@@ -995,92 +995,78 @@ function renderSkillTree() {
   }
   document.getElementById("skillLegend").innerHTML = SKILL_BRANCHES.map((b) =>
     `<span class="skill-legend-item" style="--branch:${b.color}"><i></i><strong>${esc(b.name)}</strong></span>`).join("");
+  document.getElementById("skillSpFixed").textContent = `SP ${availableSp()}`;
 
-  // トレース（配線）: コア→各枝の入口、前提ノード→ノード
+  /* git graph風レイアウト: 3枝が縦レーンとして伸び、ノードがコミットのように並ぶ。
+     支線は本線から分岐するサブレーン。操作は上下スクロールのみ。 */
+  const ROW_H = 60;
+  const LANE_X = { base: 24, session: 66, continuity: 108 };
+  const depthOf = {};
+  const calcDepth = (skill) => {
+    if (depthOf[skill.id]) return depthOf[skill.id];
+    depthOf[skill.id] = skill.requires.length
+      ? Math.max(...skill.requires.map((r) => calcDepth(SKILL_BY_ID[r.id]))) + 1 : 1;
+    return depthOf[skill.id];
+  };
+  SKILLS.forEach(calcDepth);
+  const branchOrder = { base: 0, session: 1, continuity: 2 };
+  const rows = [...SKILLS].sort((a, b) =>
+    depthOf[a.id] - depthOf[b.id]
+    || branchOrder[a.branch] - branchOrder[b.branch]
+    || (a.slot[0] === "s" ? 0 : 1) - (b.slot[0] === "s" ? 0 : 1));
+  const laneX = (skill) => LANE_X[skill.branch] + (skill.slot[0] === "s" ? 0 : 22);
   const posById = {};
-  for (const skill of SKILLS) posById[skill.id] = skillNodePos(skill);
+  rows.forEach((skill, i) => { posById[skill.id] = { x: laneX(skill), y: i * ROW_H + ROW_H / 2 }; });
+  const graphH = rows.length * ROW_H;
+  const curve = (x1, y1, x2, y2) => x1 === x2
+    ? `M${x1} ${y1} V${y2}`
+    : `M${x1} ${y1} C${x1} ${y1 + 34}, ${x2} ${y2 - 34}, ${x2} ${y2}`;
   let edges = "";
-  for (const branch of SKILL_BRANCHES) {
-    const first = SKILLS.find((sk) => sk.branch === branch.id && sk.slot === "s1");
-    const p = posById[first.id];
-    const t = tracePath(CIRCUIT_CORE.x, CIRCUIT_CORE.y, p.x, p.y);
-    const cls = skillRank(first.id) > 0 ? "active" : "available";
-    edges += `<path class="circuit-trace ${cls}" style="--branch:${branch.color}" d="${t.d}"/>`
-      + t.vias.map(([vx, vy]) => `<circle class="circuit-via ${cls}" style="--branch:${branch.color}" cx="${vx}" cy="${vy}" r="4"/>`).join("");
-  }
-  for (const skill of SKILLS) {
+  for (const skill of rows) {
     const branch = SKILL_BRANCHES.find((b) => b.id === skill.branch);
     const p = posById[skill.id];
+    const cls = skillRank(skill.id) > 0 ? "active" : skillPrereqMet(skill) ? "available" : "locked";
+    if (!skill.requires.length) {
+      edges += `<path class="git-edge ${cls}" style="--branch:${branch.color}" d="${curve(66, 4, p.x, p.y)}"/>`;
+    }
     for (const req of skill.requires) {
       const q = posById[req.id];
-      const t = tracePath(q.x, q.y, p.x, p.y);
-      const cls = skillRank(skill.id) > 0 ? "active"
-        : skillPrereqMet(skill) ? "available" : "locked";
-      edges += `<path class="circuit-trace ${cls}" style="--branch:${branch.color}" d="${t.d}"/>`
-        + t.vias.map(([vx, vy]) => `<circle class="circuit-via ${cls}" style="--branch:${branch.color}" cx="${vx}" cy="${vy}" r="4"/>`).join("");
+      edges += `<path class="git-edge ${cls}" style="--branch:${branch.color}" d="${curve(q.x, q.y, p.x, p.y)}"/>`;
     }
   }
-  // ノード（チップ／端子）
-  const nodes = SKILLS.map((skill) => {
+  const dots = rows.map((skill) => {
     const branch = SKILL_BRANCHES.find((b) => b.id === skill.branch);
     const p = posById[skill.id];
     const cls = skillStateClass(skill);
-    const r = skill.unique ? 31 : 25;
-    const selected = selectedSkillId === skill.id;
-    const rank = skillRank(skill.id);
-    const status = cls === "owned" ? `Lv.${rank}/${skill.maxRank} 完了` : `Lv.${rank}/${skill.maxRank}・SP ${skill.cost}`;
+    const r = skill.unique ? 17 : 15;
     const diamond = skill.unique
-      ? `<polygon class="circuit-diamond" points="${p.x},${p.y - r - 9} ${p.x + r + 9},${p.y} ${p.x},${p.y + r + 9} ${p.x - r - 9},${p.y}"/>` : "";
-    return `<g class="circuit-node ${cls}${skill.unique ? " unique" : ""}${selected ? " selected" : ""}"
-        style="--branch:${branch.color}" data-skill-id="${skill.id}" tabindex="0" role="button"
-        aria-label="${esc(skill.name)} ${status} ${esc(skill.desc)}">
+      ? `<polygon class="git-diamond" points="${p.x},${p.y - r - 6} ${p.x + r + 6},${p.y} ${p.x},${p.y + r + 6} ${p.x - r - 6},${p.y}"/>` : "";
+    return `<g class="git-node ${cls}${skill.unique ? " unique" : ""}${selectedSkillId === skill.id ? " selected" : ""}" style="--branch:${branch.color}">
       ${diamond}
-      <circle class="circuit-node-ring" cx="${p.x}" cy="${p.y}" r="${r}"/>
-      <circle class="circuit-node-face" cx="${p.x}" cy="${p.y}" r="${r - 6}"/>
-      <g class="circuit-node-icon" transform="translate(${p.x - 11} ${p.y - 11}) scale(0.92)">${SKILL_ICON_PATHS[skill.icon] || SKILL_ICON_PATHS.star}</g>
-      <text class="circuit-node-name" x="${p.x}" y="${p.y + r + 17}" text-anchor="middle">${esc(skill.name)}</text>
-      <text class="circuit-node-cost" x="${p.x}" y="${p.y + r + 33}" text-anchor="middle">${status}</text>
+      <circle class="git-node-ring" cx="${p.x}" cy="${p.y}" r="${r}"/>
+      <g class="git-node-icon" transform="translate(${p.x - 9} ${p.y - 9}) scale(0.75)">${SKILL_ICON_PATHS[skill.icon] || SKILL_ICON_PATHS.star}</g>
     </g>`;
   }).join("");
-  const branchLabels = SKILL_BRANCHES.map((branch) => {
-    const end = SKILLS.find((sk) => sk.branch === branch.id && sk.slot === "s10");
-    const p = posById[end.id];
-    const { dx, dy } = BRANCH_DIR[branch.id];
-    const lx = Math.round(p.x + dx * 72), ly = Math.round(p.y + dy * 72);
-    return `<text class="circuit-branch-label" style="--branch:${branch.color}" x="${lx}" y="${ly}" text-anchor="middle">${esc(branch.name)}</text>`;
+  const rowHtml = rows.map((skill) => {
+    const branch = SKILL_BRANCHES.find((b) => b.id === skill.branch);
+    const cls = skillStateClass(skill);
+    const rank = skillRank(skill.id);
+    const status = cls === "owned" ? `Lv.${rank}/${skill.maxRank} 完了` : `Lv.${rank}/${skill.maxRank}・SP ${skill.cost}`;
+    return `<button type="button" class="git-row ${cls}${selectedSkillId === skill.id ? " selected" : ""}"
+        style="--branch:${branch.color}" data-skill-id="${skill.id}"
+        aria-label="${esc(skill.name)} ${status} ${esc(skill.desc)}">
+      <span class="git-row-main"><span class="git-row-name">${esc(skill.name)}</span>
+      ${skill.unique ? `<span class="skill-unique-badge">ユニーク</span>` : ""}</span>
+      <span class="git-row-sub"><span class="git-row-branch">${esc(branch.name)}</span><span class="git-row-status">${status}</span></span>
+    </button>`;
   }).join("");
   document.getElementById("skillTree").innerHTML =
-    `<svg class="circuit-svg" viewBox="0 0 ${CIRCUIT_W} ${CIRCUIT_H}" width="${CIRCUIT_W}" height="${CIRCUIT_H}" role="group" aria-label="スキルツリー回路図">
-      <defs>
-        <pattern id="circuitGrid" width="40" height="40" patternUnits="userSpaceOnUse">
-          <path d="M40 0H0V40" fill="none" stroke="rgba(90,130,255,.10)" stroke-width="1"/>
-          <circle cx="0" cy="0" r="1.6" fill="rgba(120,170,255,.22)"/>
-        </pattern>
-        <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="rgba(174,244,255,.95)"/>
-          <stop offset="45%" stop-color="rgba(46,230,255,.55)"/>
-          <stop offset="100%" stop-color="rgba(46,230,255,0)"/>
-        </radialGradient>
-      </defs>
-      <rect class="circuit-board" x="0" y="0" width="${CIRCUIT_W}" height="${CIRCUIT_H}"/>
-      <rect x="0" y="0" width="${CIRCUIT_W}" height="${CIRCUIT_H}" fill="url(#circuitGrid)"/>
-      ${circuitDecor()}
-      ${edges}
-      <g class="circuit-core">
-        <circle cx="${CIRCUIT_CORE.x}" cy="${CIRCUIT_CORE.y}" r="86" fill="url(#coreGlow)"/>
-        <circle class="circuit-core-ring outer" cx="${CIRCUIT_CORE.x}" cy="${CIRCUIT_CORE.y}" r="52"/>
-        <circle class="circuit-core-ring" cx="${CIRCUIT_CORE.x}" cy="${CIRCUIT_CORE.y}" r="40"/>
-        <g class="circuit-core-icon" transform="translate(${CIRCUIT_CORE.x - 17} ${CIRCUIT_CORE.y - 22}) scale(1.42)">${SKILL_ICON_PATHS.core}</g>
-        <text class="circuit-core-label" x="${CIRCUIT_CORE.x}" y="${CIRCUIT_CORE.y + 30}" text-anchor="middle">Lv.${info.level} / SP ${availableSp()}</text>
-      </g>
-      ${branchLabels}
-      ${nodes}
-    </svg>`;
+    `<svg class="git-graph-svg" width="158" height="${graphH}" viewBox="0 0 158 ${graphH}" aria-hidden="true">
+       <circle class="git-core-dot" cx="66" cy="4" r="5"/>${edges}${dots}
+     </svg>
+     <div class="git-rows">${rowHtml}</div>`;
   document.querySelectorAll("#skillTree [data-skill-id]").forEach((el) => {
     el.addEventListener("click", () => selectSkill(el.dataset.skillId));
-    el.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectSkill(el.dataset.skillId); }
-    });
   });
   renderSkillDetail();
 }
@@ -1132,12 +1118,7 @@ function buySkill(id) {
 function openSkillTree() {
   renderSkillTree();
   document.getElementById("skillModal").classList.remove("hidden");
-  // 中央コアが見える位置へスクロール
-  requestAnimationFrame(() => {
-    const vp = document.getElementById("skillViewport");
-    vp.scrollLeft = (CIRCUIT_W - vp.clientWidth) / 2;
-    vp.scrollTop = (CIRCUIT_H - vp.clientHeight) / 2;
-  });
+  document.getElementById("skillViewport").scrollTop = 0;
 }
 function closeSkillTree() {
   document.getElementById("skillModal").classList.add("hidden");
@@ -1158,29 +1139,6 @@ document.getElementById("skillRespecBtn").addEventListener("click", () => {
   renderProgress();
   toast("スキルを振り直しました");
 });
-/* 回路基板のドラッグパン（マウスのみ。タッチはネイティブスクロール） */
-(() => {
-  const vp = document.getElementById("skillViewport");
-  let dragging = false, moved = false, startX = 0, startY = 0, startL = 0, startT = 0;
-  vp.addEventListener("pointerdown", (e) => {
-    if (e.pointerType !== "mouse") return;
-    dragging = true; moved = false;
-    startX = e.clientX; startY = e.clientY;
-    startL = vp.scrollLeft; startT = vp.scrollTop;
-  });
-  vp.addEventListener("pointermove", (e) => {
-    if (!dragging) return;
-    const dx = e.clientX - startX, dy = e.clientY - startY;
-    if (Math.abs(dx) + Math.abs(dy) > 5) moved = true;
-    if (moved) { vp.scrollLeft = startL - dx; vp.scrollTop = startT - dy; }
-  });
-  const end = () => { dragging = false; };
-  vp.addEventListener("pointerup", end);
-  vp.addEventListener("pointerleave", end);
-  vp.addEventListener("click", (e) => {
-    if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; }
-  }, true);
-})();
 
 /* ---------- タイマー ---------- */
 const timer = {

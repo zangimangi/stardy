@@ -1210,3 +1210,81 @@ body::before {
 }
 .skill-unique-name { font-weight: 800; font-size: .92rem; color: var(--branch, var(--glow)); letter-spacing: .03em; }
 .skill-unique-effect { font-size: .84rem; color: var(--text); }
+
+/* ---------- スキルツリー: git graph風・上下スクロールのみ ---------- */
+.skill-graph-wrap { position: relative; }
+.skill-sp-fixed {
+  position: absolute; top: 10px; right: 12px; z-index: 6;
+  padding: 5px 16px; border-radius: 999px; pointer-events: none;
+  font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 900; font-size: 1rem;
+  color: #2b1a02; background: linear-gradient(180deg, #ffd76a, #f59e0b);
+  box-shadow: 0 0 16px rgba(255,180,40,.6), 0 4px 14px rgba(0,0,0,.5);
+}
+.skill-viewport {
+  overflow-y: auto; overflow-x: hidden; cursor: default;
+  height: min(54dvh, 600px); scrollbar-color: rgba(46,230,255,.55) rgba(8,12,34,.6);
+}
+.skill-viewport:active { cursor: default; }
+.skill-graph { position: relative; width: 100%; }
+.git-graph-svg { position: absolute; left: 0; top: 0; pointer-events: none; }
+.git-core-dot { fill: #aef4ff; filter: drop-shadow(0 0 7px rgba(46,230,255,.95)); }
+.git-edge { fill: none; stroke-width: 3; stroke-linecap: round; }
+.git-edge.locked { stroke: rgba(110,130,190,.22); }
+.git-edge.available { stroke: color-mix(in srgb, var(--branch) 50%, transparent); stroke-dasharray: 7 6; }
+.git-edge.active {
+  stroke: var(--branch); stroke-dasharray: 10 7;
+  filter: drop-shadow(0 0 5px var(--branch));
+  animation: circuitFlow 1.1s linear infinite;
+}
+.git-diamond { fill: rgba(255,201,58,.06); stroke: rgba(255,201,58,.55); stroke-width: 1.6; stroke-dasharray: 5 4; }
+.git-node-ring { fill: rgba(6,12,36,.94); stroke-width: 2.5; }
+.git-node-icon { fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.git-node.locked { opacity: .45; }
+.git-node.locked .git-node-ring { stroke: rgba(120,140,200,.5); }
+.git-node.locked .git-node-icon { stroke: #8fa3d9; }
+.git-node.poor .git-node-ring { stroke: color-mix(in srgb, var(--branch) 60%, transparent); }
+.git-node.poor .git-node-icon { stroke: var(--branch); opacity: .8; }
+.git-node.buyable .git-node-ring {
+  stroke: var(--branch); filter: drop-shadow(0 0 9px var(--branch));
+  animation: nodePulse 1.8s ease-in-out infinite;
+}
+.git-node.buyable .git-node-icon { stroke: #fff; }
+.git-node.partial .git-node-ring { stroke: var(--branch); }
+.git-node.partial .git-node-icon { stroke: #fff; }
+.git-node.owned .git-node-ring {
+  stroke: var(--branch); fill: color-mix(in srgb, var(--branch) 30%, rgba(10,18,48,.95));
+  filter: drop-shadow(0 0 11px var(--branch));
+}
+.git-node.owned .git-node-icon { stroke: #fff; }
+.git-node.unique.owned .git-diamond {
+  fill: rgba(255,201,58,.14); stroke: #ffc93a;
+  filter: drop-shadow(0 0 9px rgba(255,201,58,.75));
+}
+.git-node.selected .git-node-ring { stroke: #fff; stroke-width: 3.5; filter: drop-shadow(0 0 13px #fff); }
+.git-rows { display: grid; }
+.git-row {
+  height: 60px; width: 100%; padding: 6px 14px 6px 166px; text-align: left;
+  display: grid; align-content: center; gap: 2px; cursor: pointer;
+  font: inherit; color: var(--text); background: transparent; border: none;
+  border-bottom: 1px solid rgba(110,140,230,.12);
+}
+.git-row:hover { background: rgba(70,110,230,.10); }
+.git-row.selected { background: rgba(70,110,230,.18); box-shadow: inset 3px 0 0 var(--branch); }
+.git-row.locked { opacity: .55; }
+.git-row-main { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.git-row-name { font-weight: 800; font-size: .98rem; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.git-row-sub { display: flex; gap: 10px; font-size: .8rem; }
+.git-row-branch { color: var(--branch); font-weight: 700; }
+.git-row-status { color: var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 700; }
+.git-row.buyable .git-row-status { color: #ffc93a; }
+.git-row.owned .git-row-status { color: var(--branch); }
+@media (max-width: 560px) {
+  .git-row { padding-left: 162px; padding-right: 8px; }
+  .git-row-branch { display: none; }
+  .git-row-name { font-size: .9rem; }
+  .git-row-sub { font-size: .74rem; gap: 6px; }
+  .skill-sp-fixed { font-size: .92rem; padding: 4px 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .git-edge.active, .git-node.buyable .git-node-ring { animation: none; }
+}

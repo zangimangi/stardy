@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stardy">
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
   <main class="wrap">
@@ -215,7 +215,10 @@
         <div id="skillStatus" class="skill-status"></div>
         <div id="skillUniqueCards" class="skill-unique-cards"></div>
         <div id="skillLegend" class="skill-legend"></div>
-        <div id="skillViewport" class="skill-viewport"><div id="skillTree" class="skill-canvas"></div></div>
+        <div class="skill-graph-wrap">
+          <div id="skillSpFixed" class="skill-sp-fixed" aria-label="保有スキルポイント"></div>
+          <div id="skillViewport" class="skill-viewport"><div id="skillTree" class="skill-graph"></div></div>
+        </div>
         <div id="skillDetail" class="skill-detail"></div>
       </div>
     </div>
@@ -233,6 +236,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=21"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>
