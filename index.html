@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stardy">
-  <link rel="stylesheet" href="style.css?v=39">
+  <link rel="stylesheet" href="style.css?v=40">
 </head>
 <body>
   <div id="windowTarget" class="window-target" aria-hidden="true"></div>
@@ -175,14 +175,6 @@
     </section>
 
 
-    <!-- 操作ログ（実データ表示） -->
-    <section class="term-log" aria-label="操作ログ">
-      <div class="term-head">
-        <span>OPERATION LOG · LOG-05</span>
-        <span id="termClock" class="term-clock">--:--:--</span>
-      </div>
-      <div id="termLines" class="term-lines" aria-live="polite"></div>
-    </section>
 
     <!-- デイリーポップアップ -->
     <div id="dailyModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="dailyTitle">
@@ -230,7 +222,6 @@
           <div id="skillSummary" class="skill-summary"></div>
           <button type="button" id="skillRespecBtn" class="btn small ghost">振り直す</button>
         </div>
-        <p class="note">基礎スキルはLv.5まで上げると次のスキルへ進めます。ユニークスキルはLv.1で完了です。</p>
         <div id="skillRefundNotice" class="skill-refund hidden"></div>
         <div id="skillStatus" class="skill-status"></div>
         <div id="skillUniqueCards" class="skill-unique-cards"></div>
@@ -261,6 +252,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=39"></script>
+  <script src="app.js?v=40"></script>
 </body>
 </html>

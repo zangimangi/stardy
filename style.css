@@ -2656,7 +2656,7 @@ input[type="checkbox"]:checked::after { left: 22px; }
 .progress-stat:nth-child(3)::before { content: "NEXT TARGET"; }
 .skill-perf-item:nth-child(1)::before { content: "BASE SPEED"; }
 .skill-perf-item:nth-child(2)::before { content: "SESSION BOOST"; }
-.skill-perf-item:nth-child(3)::before { content: "STREAK BOOST"; }
+.skill-perf-item:nth-child(3)::before { content: "FOCUS BOOST"; }
 .skill-perf-item:nth-child(4)::before { content: "XP RATE"; }
 .summary-card .num, .progress-num, .skill-perf-val {
   background: #101214; border: 1px solid var(--border); border-radius: 2px;
@@ -2731,9 +2731,6 @@ input[type="checkbox"]:checked::after { left: 22px; }
   font-family: var(--font-mono); font-size: .58rem; font-weight: 400;
   letter-spacing: .24em; color: var(--muted);
 }
-.git-column:nth-child(1) .git-column-head::after { content: "BUS-A"; }
-.git-column:nth-child(2) .git-column-head::after { content: "BUS-B"; }
-.git-column:nth-child(3) .git-column-head::after { content: "BUS-C"; }
 .git-lane::before {
   box-shadow: 3px 0 0 rgba(216,221,224,.07);
 }
@@ -2864,7 +2861,6 @@ body::after {
 .sysbar { grid-column: 1 / -1; }
 .tabs { grid-column: 1; grid-row: 3; position: sticky; top: 44px; }
 .panel { grid-column: 2; grid-row: 3; min-width: 0; }
-.term-log { grid-column: 1 / -1; grid-row: 4; }
 
 /* ---- ヘッダー: タイトル文字の感じは維持 ---- */
 .topbar h1 {
@@ -3290,36 +3286,13 @@ input[type="checkbox"]:checked { background: #16241b; box-shadow: inset 3px 0 0 
 .skill-summary { letter-spacing: .08em; }
 
 /* ---- 操作ログ ---- */
-.term-log {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  padding: 12px 16px 10px;
-}
-.term-head {
-  display: flex; justify-content: space-between; gap: 12px;
-  font-size: .62rem; letter-spacing: .24em; color: var(--muted);
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 7px; margin-bottom: 9px;
-}
-.term-clock { font-variant-numeric: tabular-nums; color: var(--muted); }
-.term-lines {
-  font-size: .82rem; line-height: 1.7; color: var(--text);
-  font-variant-numeric: tabular-nums;
-  overflow-x: auto; white-space: nowrap;
-  padding-bottom: 4px;
-}
-.term-line { min-height: 1.7em; }
 /* ---- 性能維持 ---- */
 .tabs button.active, .daily-edge-tab, .xp-fill::after,
 .timer-ring-wrap::before, .timer-ring-wrap::after,
 .git-fan-edge, .git-row.buyable .git-dot, .route-pulse { animation: none !important; }
 .panel, .player-card, .tabs, .modal-card, .cal-cell, .task-item,
 .tag-chip, .summary-card, .progress-stat, .modal-overlay,
-.skill-popup-overlay, .term-log {
-  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
-}
-@media (prefers-reduced-motion: reduce) {
+.skill-popup-overlay, @media (prefers-reduced-motion: reduce) {
   body::before { animation: none; }
 }
 
@@ -3330,8 +3303,7 @@ input[type="checkbox"]:checked { background: #16241b; box-shadow: inset 3px 0 0 
     padding: 42px 12px calc(36px + env(safe-area-inset-bottom));
     row-gap: 10px;
   }
-  .topbar, .sysbar, .tabs, .panel, .term-log { grid-column: 1; grid-row: auto; }
-  .tabs {
+  .topbar, .sysbar, .tabs, .panel,   .tabs {
     position: static;
     flex-direction: row; gap: 4px; padding: 4px;
   }
@@ -3353,8 +3325,7 @@ input[type="checkbox"]:checked { background: #16241b; box-shadow: inset 3px 0 0 
   .month-summary { grid-template-columns: repeat(2, 1fr); }
   .skill-perf-val { font-size: 1.2rem; }
   .git-column-head { font-size: .72rem; letter-spacing: .04em; }
-  .term-lines { font-size: .76rem; }
-}
+  }
 
 /* ---- v38 背景: 画像廃止 → CSS宇宙背景（テーマ別色調） ----
    窓の外に天体の縁（リム）と大気の光、星屑が見える構図。
@@ -3453,3 +3424,8 @@ body::before {
 .celebration-emoji { filter: none; }
 .celebration-art { filter: none; }
 .celebration-sp strong { color: var(--caution); text-shadow: none; }
+
+.skill-perf-item:nth-child(3) .skill-perf-val { font-size: .92rem; line-height: 1.35; overflow-wrap: anywhere; }
+.skill-popup-meta > div { display: grid; grid-template-columns: 6.5em 1fr; gap: 10px; align-items: baseline; }
+.skill-popup-meta dt { white-space: nowrap; }
+.skill-popup-meta dd { margin: 0; }

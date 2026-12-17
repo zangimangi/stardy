@@ -3,9 +3,9 @@ const CACHE = "study-quest-v39";
 const ASSETS = [
   "./",
   "index.html",
-  "style.css?v=39",
-  "app.js?v=39",
-  "bg-themes.js?v=39",
+  "style.css?v=40",
+  "app.js?v=40",
+  "bg-themes.js?v=40",
   "manifest.webmanifest",
   "icon.svg",
 ];
