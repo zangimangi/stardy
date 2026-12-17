@@ -195,9 +195,9 @@ const ALL_CLEAR_BONUS_XP = 20;
    到達可能にするためのバランス）。XP倍率は連続ボーナス込みでも×2.5で頭打ち。
    効果は skillEffects() に集約し、XP付与・距離計算・デイリー数に実際に反映する。 */
 const SKILL_BRANCHES = [
-  { id: "base", name: "基礎性能上昇", icon: "gauge", color: "#2ee6ff", desc: "基礎スピードを指数的に引き上げる" },
-  { id: "session", name: "セッションブースト", icon: "repeat", color: "#b7a8ff", desc: "繰り返し記録するほど速くなる" },
-  { id: "continuity", name: "連続時間ブースト", icon: "flame", color: "#2fe6a8", desc: "長く・続けて勉強するほど速くなる" },
+  { id: "base", name: "基礎性能上昇", icon: "gauge", color: "#78a9c8", desc: "基礎スピードを指数的に引き上げる" },
+  { id: "session", name: "セッションブースト", icon: "repeat", color: "#d9a441", desc: "繰り返し記録するほど速くなる" },
+  { id: "continuity", name: "連続時間ブースト", icon: "flame", color: "#72b58a", desc: "長く・続けて勉強するほど速くなる" },
 ];
 /* slot: s1〜s10=本線、a1/a2・b1/b2・c1/c2=支線。座標は skillNodePos() で決める。
    基礎スキルは最大Lv.5で、Lv.5まで上げ切らないと次のスキルへ進めない。
@@ -537,12 +537,8 @@ function loadBgThemeImages() {
   if (bgThemeImagesRequested || window.BG_THEME_IMAGES) return;
   bgThemeImagesRequested = true;
   const script = document.createElement("script");
-  script.src = "bg-themes.js?v=34";
+  script.src = "bg-themes.js?v=35";
   script.onload = () => {
-    if (window.UI_TEXTURES) {
-      document.body.style.setProperty("--panel-texture", `url("${window.UI_TEXTURES.panel}")`);
-      document.body.style.setProperty("--console-texture", `url("${window.UI_TEXTURES.console}")`);
-    }
     applyBgTheme(); renderBgThemes();
   };
   document.head.appendChild(script);
