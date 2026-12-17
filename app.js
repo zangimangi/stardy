@@ -444,18 +444,18 @@ function distanceMultiplier() { return skillEffects().distanceMult; }
    基本は勉強1分 = 1km。スキルで基礎スピードが指数的に上がり（全取得で約×20,000）、
    セッション／連続時間ブーストの条件ボーナスが基礎スピード込みの距離に割合で加わる。
    目的地までの距離は実距離のままで、全スキル取得＋継続勉強で海王星へ到達できる。 */
-const START_PLACE = { id: "earth", name: "地球", km: 0, realKm: 0, color: "#3a7bd5", color2: "#7db3e8", desc: "出発地点", area: "宇宙" };
+const START_PLACE = { id: "earth", name: "EARTH", km: 0, realKm: 0, color: "#3a7bd5", color2: "#7db3e8", desc: "出発地点", area: "宇宙" };
 const DESTINATIONS = [
   { id: "iss",     name: "ISS",    km: 400,   realKm: 400,        color: "#9fd8e8", color2: "#e8f6ff", desc: "国際宇宙ステーション", area: "宇宙" },
-  { id: "moon",    name: "月",     km: 384400,  realKm: 384400,     color: "#b8bcc9", color2: "#eef0f5", desc: "地球の衛星", area: "宇宙" },
-  { id: "venus",   name: "金星",   km: 41900000,  realKm: 41900000,   color: "#d9a441", color2: "#f2d492", desc: "明けの明星", area: "宇宙" },
-  { id: "mars",    name: "火星",   km: 78300000,  realKm: 78300000,   color: "#c1553b", color2: "#e08a63", desc: "赤い惑星", area: "宇宙" },
-  { id: "mercury", name: "水星",   km: 91600000,  realKm: 91600000,   color: "#9a8f85", color2: "#c9beb2", desc: "太陽に最も近い惑星", area: "宇宙" },
-  { id: "sun",     name: "太陽",   km: 149600000, realKm: 149600000,  color: "#e8760a", color2: "#ffc93a", desc: "太陽系の中心", area: "宇宙" },
-  { id: "jupiter", name: "木星",   km: 628000000, realKm: 628000000,  color: "#c89b6d", color2: "#e8d3ae", desc: "太陽系最大の惑星", area: "宇宙" },
-  { id: "saturn",  name: "土星",   km: 1275000000, realKm: 1275000000, color: "#cbb26a", color2: "#efe0b0", desc: "環を持つ惑星", area: "宇宙" },
-  { id: "uranus",  name: "天王星", km: 2720000000, realKm: 2720000000, color: "#5fb8b5", color2: "#a8e0dd", desc: "横倒しの惑星", area: "宇宙" },
-  { id: "neptune", name: "海王星", km: 4350000000, realKm: 4350000000, color: "#3556c9", color2: "#7d9bf0", desc: "太陽系最果ての惑星", area: "宇宙" },
+  { id: "moon",    name: "MOON",     km: 384400,  realKm: 384400,     color: "#b8bcc9", color2: "#eef0f5", desc: "EARTHの衛星", area: "宇宙" },
+  { id: "venus",   name: "VENUS",   km: 41900000,  realKm: 41900000,   color: "#d9a441", color2: "#f2d492", desc: "明けの明星", area: "宇宙" },
+  { id: "mars",    name: "MARS",   km: 78300000,  realKm: 78300000,   color: "#c1553b", color2: "#e08a63", desc: "赤い惑星", area: "宇宙" },
+  { id: "mercury", name: "MERCURY",   km: 91600000,  realKm: 91600000,   color: "#9a8f85", color2: "#c9beb2", desc: "SUNに最も近い惑星", area: "宇宙" },
+  { id: "sun",     name: "SUN",   km: 149600000, realKm: 149600000,  color: "#e8760a", color2: "#ffc93a", desc: "SOLAR SYSTEMの中心", area: "宇宙" },
+  { id: "jupiter", name: "JUPITER",   km: 628000000, realKm: 628000000,  color: "#c89b6d", color2: "#e8d3ae", desc: "SOLAR SYSTEM最大の惑星", area: "宇宙" },
+  { id: "saturn",  name: "SATURN",   km: 1275000000, realKm: 1275000000, color: "#cbb26a", color2: "#efe0b0", desc: "環を持つ惑星", area: "宇宙" },
+  { id: "uranus",  name: "URANUS", km: 2720000000, realKm: 2720000000, color: "#5fb8b5", color2: "#a8e0dd", desc: "横倒しの惑星", area: "宇宙" },
+  { id: "neptune", name: "NEPTUNE", km: 4350000000, realKm: 4350000000, color: "#3556c9", color2: "#7d9bf0", desc: "SOLAR SYSTEM最果ての惑星", area: "宇宙" },
 ];
 function totalStudyMinutes() {
   return Math.floor(state.records.reduce((a, r) => a + (r.durationSec || 0), 0) / 60);
@@ -537,7 +537,7 @@ function loadBgThemeImages() {
   if (bgThemeImagesRequested || window.BG_THEME_IMAGES) return;
   bgThemeImagesRequested = true;
   const script = document.createElement("script");
-  script.src = "bg-themes.js?v=36";
+  script.src = "bg-themes.js?v=37";
   script.onload = () => {
     applyBgTheme(); renderBgThemes();
   };
@@ -632,7 +632,7 @@ function showPlaceCelebration(place, count, bonusXp) {
   document.getElementById("celebrationEmoji").innerHTML = celebrationArtSvg("planet");
   document.getElementById("celebrationTitle").textContent = `${place.name}に到達！`;
   document.getElementById("celebrationBody").innerHTML =
-    `<p>地球から ${fmtKm(distanceKm())}（勉強 ${fmtNum(totalStudyMinutes())}分）進んで、${esc(place.name)}（${esc(place.desc)}）に到達しました。</p>` +
+    `<p>EARTHから ${fmtKm(distanceKm())}（勉強 ${fmtNum(totalStudyMinutes())}分）進んで、${esc(place.name)}（${esc(place.desc)}）に到達しました。</p>` +
     (count > 1 ? `<p class="note">一度に${count}か所に到達しました！</p>` : "") +
     (bonusXp > 0 ? `<p class="note">到達ボーナス +${fmtXp(bonusXp)} XP</p>` : "");
   document.getElementById("celebrationModal").classList.remove("hidden");
@@ -679,8 +679,8 @@ function renderProgress() {
     const status = isNext ? "次の目標" : isCur ? "現在地" : "到達済み";
     const meta = isNext
       ? `あと${fmtKm(p.km - dist)}（勉強 約${fmtNum(remainingStudyMinutes(p.km - dist))}分）`
-      : p.id === "earth" ? "地球から 0km"
-      : `地球から実距離 約${fmtKm(p.realKm)}`;
+      : p.id === "earth" ? "EARTHから 0km"
+      : `EARTHから実距離 約${fmtKm(p.realKm)}`;
     const progressBar = isNext
       ? `<span class="route-progress"><span class="route-progress-fill" style="width:${(frac * 100).toFixed(1)}%"></span></span>
          <span class="route-progress-text">${esc(cur.name)}→${esc(p.name)} 進行 ${Math.floor(frac * 100)}%（${fmtKm(Math.max(0, dist - cur.km))} / ${fmtKm(span)}）</span>`
@@ -1347,7 +1347,10 @@ function renderTimer() {
   const ss = Math.ceil(remaining) % 60;
   document.getElementById("timeLabel").textContent =
     `${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
-  document.getElementById("phaseLabel").textContent = timer.phase === "focus" ? "集中" : "休憩";
+  const phaseEl = document.getElementById("phaseLabel");
+  phaseEl.textContent = timer.phase === "focus" ? "集中" : "休憩";
+  phaseEl.classList.toggle("break", timer.phase === "break");
+  document.getElementById("panel-timer").classList.toggle("running", timer.running);
   const ring = document.getElementById("ringFg");
   const ratio = timer.phaseTotalSec > 0 ? remaining / timer.phaseTotalSec : 0;
   ring.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
