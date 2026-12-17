@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stardy">
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
   <main class="wrap">
@@ -142,6 +142,10 @@
       </form>
       <p class="note">タグを削除しても過去の記録は残ります（「削除済みタグ」と表示されます）。</p>
 
+      <h3>背景テーマ</h3>
+      <p class="note">到達した天体の背景テーマが解放されます。</p>
+      <div id="bgThemeList" class="bg-theme-list"></div>
+
       <h3>サウンド</h3>
       <label class="switch-row">
         <span>切り替え時の終了音</span>
@@ -209,6 +213,7 @@
         <p class="note">基礎スキルはLv.5まで上げると次のスキルへ進めます。ユニークスキルはLv.1で完了です。</p>
         <div id="skillRefundNotice" class="skill-refund hidden"></div>
         <div id="skillStatus" class="skill-status"></div>
+        <div id="skillUniqueCards" class="skill-unique-cards"></div>
         <div id="skillLegend" class="skill-legend"></div>
         <div id="skillViewport" class="skill-viewport"><div id="skillTree" class="skill-canvas"></div></div>
         <div id="skillDetail" class="skill-detail"></div>
@@ -228,6 +233,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>

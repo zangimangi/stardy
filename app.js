@@ -13,7 +13,7 @@ function uid() {
 function defaultState() {
   return {
     version: 1,
-    settings: { focusMin: 25, breakMin: 5, sound: true },
+    settings: { focusMin: 25, breakMin: 5, sound: true, bgTheme: "earth" },
     tags: [], // デフォルトタグなし。設定または記録時に追加する
     selectedTagId: null,
     records: [], // {id, date, tagId, durationSec, cycles, endedAt}
@@ -54,6 +54,9 @@ function loadState() {
       dailyBonus: parsed.dailyBonus && typeof parsed.dailyBonus === "object" ? parsed.dailyBonus : {},
       legacyDefaultTagsRemoved: !!parsed.legacyDefaultTagsRemoved,
     };
+    if (!["earth", "iss", "moon", "venus", "mars", "mercury", "sun", "jupiter", "saturn", "uranus", "neptune"].includes(result.settings.bgTheme)) {
+      result.settings.bgTheme = "earth";
+    }
     delete result.tasks; // 旧仕様（手動タスク一覧）は使わない
     delete result.dailyOverrides;
     delete result.game.rerollTickets;
@@ -480,6 +483,48 @@ function nextPlace(dist) {
 function reachedPlaces() {
   const max = Math.max(distanceKm(), state.game.maxDistanceKm || 0);
   return DESTINATIONS.filter((p) => max >= p.km);
+}
+/* ---------- 背景テーマ（到達した天体で解放） ---------- */
+const BG_THEMES = [START_PLACE, ...DESTINATIONS];
+function bgThemeUnlocked(id) {
+  if (id === "earth") return true;
+  return reachedPlaces().some((p) => p.id === id);
+}
+function applyBgTheme() {
+  let id = state.settings.bgTheme || "earth";
+  if (!bgThemeUnlocked(id)) id = "earth";
+  document.body.dataset.bgTheme = id;
+  return id;
+}
+function renderBgThemes() {
+  const current = applyBgTheme();
+  const list = document.getElementById("bgThemeList");
+  if (!list) return;
+  list.innerHTML = BG_THEMES.map((p) => {
+    const unlocked = bgThemeUnlocked(p.id);
+    const selected = current === p.id;
+    return `<button type="button" class="bg-theme-btn ${selected ? "selected" : ""} ${unlocked ? "" : "locked"}"
+        data-bg-theme="${p.id}" ${unlocked ? "" : "disabled"}
+        aria-pressed="${selected}" aria-label="背景テーマ ${esc(p.name)}${unlocked ? "" : "（未到達）"}">
+      <span class="bg-theme-preview" style="background:
+        radial-gradient(circle at 78% 118%, ${p.color2} 0, ${p.color} 42%, transparent 43%),
+        radial-gradient(ellipse at 18% 0%, ${p.color}55, transparent 60%),
+        linear-gradient(180deg, #070b26, #04061a)">
+        ${unlocked ? "" : `<svg class="bg-theme-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`}
+      </span>
+      <span class="bg-theme-name">${esc(p.name)}</span>
+      <span class="bg-theme-status">${selected ? "選択中" : unlocked ? "解放済み" : "到達で解放"}</span>
+    </button>`;
+  }).join("");
+  list.querySelectorAll("[data-bg-theme]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!bgThemeUnlocked(btn.dataset.bgTheme)) return;
+      state.settings.bgTheme = btn.dataset.bgTheme;
+      save();
+      renderBgThemes();
+      toast(`背景テーマを「${BG_THEMES.find((p) => p.id === btn.dataset.bgTheme).name}」に変更しました`);
+    });
+  });
 }
 function fmtNum(n) { return n.toLocaleString("ja-JP"); }
 function fmtKm(km) {
@@ -920,6 +965,15 @@ function renderSkillTree() {
   ];
   document.getElementById("skillStatus").innerHTML = perfItems.map(([k, v]) =>
     `<div class="skill-perf-item"><span class="skill-perf-key">${esc(k)}</span><span class="skill-perf-val">${esc(v)}</span></div>`).join("");
+  // 基礎ステータス以外は取得済みユニークスキルを簡潔なカードで表示
+  const ownedUniques = SKILLS.filter((sk) => sk.unique && skillRank(sk.id) > 0);
+  document.getElementById("skillUniqueCards").innerHTML = ownedUniques.map((sk) => {
+    const branch = SKILL_BRANCHES.find((b) => b.id === sk.branch);
+    const effect = sk.desc.replace(/^ユニーク：/, "");
+    return `<div class="skill-unique-card" style="--branch:${branch.color}">
+      <span class="skill-unique-name">${esc(sk.name)}</span>
+      <span class="skill-unique-effect">${esc(effect)}</span></div>`;
+  }).join("");
   document.getElementById("skillRespecBtn").disabled = spentSp() === 0;
   const notice = document.getElementById("skillRefundNotice");
   const noticeText = state.game.skillRefundNotice
@@ -1071,6 +1125,7 @@ function buySkill(id) {
   renderSkillTree();
   renderDaily();
   renderProgress();
+  renderBgThemes();
   syncPlaces(true); // 距離上昇で目的地に到達したらお祝い＋到達ボーナス
   toast(`「${skill.name}」を Lv.${skillRank(id)}/${skill.maxRank} に強化しました`);
 }
@@ -1708,6 +1763,7 @@ document.querySelectorAll(".tabs button").forEach((btn) => {
 
 /* ---------- 初期化 ---------- */
 function renderAll() {
+  renderBgThemes();
   renderTagManage();
   renderStats();
   renderDaily();

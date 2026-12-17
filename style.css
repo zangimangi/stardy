@@ -1138,3 +1138,75 @@ body::after {
   .skill-status { grid-template-columns: repeat(2, 1fr); }
   .skill-perf-val { font-size: 1.35rem; }
 }
+
+/* ---------- 背景テーマ（到達した天体で解放） ---------- */
+body {
+  --theme-bg: #05071c;
+  --theme-nebula-a: rgba(96,80,220,.30);
+  --theme-nebula-b: rgba(0,190,220,.20);
+  --theme-planet: #3a7bd5;
+  --theme-planet-2: #7db3e8;
+  background: var(--theme-bg);
+  transition: background .6s ease;
+}
+body[data-bg-theme="iss"]     { --theme-bg:#04121e; --theme-nebula-a:rgba(80,180,220,.30); --theme-nebula-b:rgba(160,220,255,.18); --theme-planet:#5f93ad; --theme-planet-2:#cfeefc; }
+body[data-bg-theme="moon"]    { --theme-bg:#0a0c16; --theme-nebula-a:rgba(150,160,190,.26); --theme-nebula-b:rgba(90,100,140,.20); --theme-planet:#8d93a5; --theme-planet-2:#eef0f5; }
+body[data-bg-theme="venus"]   { --theme-bg:#170f04; --theme-nebula-a:rgba(230,170,60,.30); --theme-nebula-b:rgba(200,110,30,.20); --theme-planet:#b9822e; --theme-planet-2:#f2d492; }
+body[data-bg-theme="mars"]    { --theme-bg:#180806; --theme-nebula-a:rgba(220,100,60,.30); --theme-nebula-b:rgba(160,50,30,.22); --theme-planet:#a34a32; --theme-planet-2:#e08a63; }
+body[data-bg-theme="mercury"] { --theme-bg:#100d0a; --theme-nebula-a:rgba(180,160,140,.26); --theme-nebula-b:rgba(120,105,90,.20); --theme-planet:#7d7268; --theme-planet-2:#c9beb2; }
+body[data-bg-theme="sun"]     { --theme-bg:#1a0d02; --theme-nebula-a:rgba(255,150,30,.36); --theme-nebula-b:rgba(255,90,0,.24); --theme-planet:#e8760a; --theme-planet-2:#ffc93a; }
+body[data-bg-theme="jupiter"] { --theme-bg:#140d08; --theme-nebula-a:rgba(210,160,100,.30); --theme-nebula-b:rgba(150,100,60,.22); --theme-planet:#a87f52; --theme-planet-2:#e8d3ae; }
+body[data-bg-theme="saturn"]  { --theme-bg:#12100a; --theme-nebula-a:rgba(220,190,110,.28); --theme-nebula-b:rgba(160,140,80,.20); --theme-planet:#ab9757; --theme-planet-2:#efe0b0; }
+body[data-bg-theme="uranus"]  { --theme-bg:#04161a; --theme-nebula-a:rgba(80,200,195,.30); --theme-nebula-b:rgba(40,140,160,.22); --theme-planet:#479b98; --theme-planet-2:#a8e0dd; }
+body[data-bg-theme="neptune"] { --theme-bg:#040a24; --theme-nebula-a:rgba(70,110,255,.34); --theme-nebula-b:rgba(40,60,200,.24); --theme-planet:#2c46a8; --theme-planet-2:#7d9bf0; }
+body::before {
+  background:
+    radial-gradient(560px 560px at 94% 112%, var(--theme-planet-2) 0, var(--theme-planet) 52%, rgba(4,6,20,.0) 53%),
+    radial-gradient(ellipse 70% 46% at 12% -6%, var(--theme-nebula-a), transparent 65%),
+    radial-gradient(ellipse 62% 42% at 96% 22%, var(--theme-nebula-b), transparent 65%),
+    linear-gradient(rgba(130,160,255,.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(130,160,255,.05) 1px, transparent 1px);
+  background-size: auto, auto, auto, 44px 44px, 44px 44px;
+  mask-image: none;
+  opacity: .9;
+}
+.bg-theme-list {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px; margin: 8px 0 4px;
+}
+.bg-theme-btn {
+  display: grid; gap: 5px; padding: 8px; text-align: center; cursor: pointer;
+  font: inherit; color: var(--text);
+  background: rgba(12,18,46,.66); border: 1px solid rgba(130,160,255,.35);
+  border-radius: 10px; transition: border-color .2s, box-shadow .2s, transform .1s;
+}
+.bg-theme-btn:hover:not(:disabled) { border-color: var(--glow); transform: translateY(-1px); }
+.bg-theme-btn.selected {
+  border-color: var(--glow);
+  box-shadow: 0 0 14px rgba(46,230,255,.45), inset 0 0 14px rgba(46,230,255,.12);
+}
+.bg-theme-btn.locked { opacity: .48; cursor: not-allowed; }
+.bg-theme-preview {
+  position: relative; display: block; height: 52px; border-radius: 7px; overflow: hidden;
+  border: 1px solid rgba(140,175,255,.3);
+}
+.bg-theme-lock {
+  position: absolute; left: 50%; top: 50%; width: 20px; height: 20px;
+  transform: translate(-50%, -50%); color: #dfe8ff;
+  filter: drop-shadow(0 0 6px rgba(0,0,0,.8));
+}
+.bg-theme-name { font-weight: 800; font-size: .9rem; letter-spacing: .04em; }
+.bg-theme-status { font-size: .74rem; color: var(--muted); }
+.bg-theme-btn.selected .bg-theme-status { color: var(--glow); font-weight: 800; }
+.skill-unique-cards {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px; margin: 8px 0 2px;
+}
+.skill-unique-cards:empty { display: none; }
+.skill-unique-card {
+  display: grid; gap: 2px; padding: 8px 12px;
+  background: rgba(12,18,46,.66); border: 1px solid rgba(130,160,255,.3);
+  border-left: 3px solid var(--branch, var(--glow)); border-radius: 8px;
+}
+.skill-unique-name { font-weight: 800; font-size: .92rem; color: var(--branch, var(--glow)); letter-spacing: .03em; }
+.skill-unique-effect { font-size: .84rem; color: var(--text); }
