@@ -12,14 +12,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="スタディクエスト">
-  <link rel="stylesheet" href="style.css?v=1">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <main class="wrap">
     <header class="topbar">
       <div>
         <h1>スタディクエスト</h1>
-        <p class="subtitle">集中して、記録して、レベルアップ</p>
+        <p class="subtitle">勉強1分＝1m、地球から惑星を巡る宇宙の旅</p>
       </div>
       <div class="player-card" aria-label="プレイヤー情報">
         <div class="player-top">
@@ -88,6 +88,23 @@
       </div>
       <p class="note">集中と休憩は自動で切り替わります。記録されるのは「終了して記録」を押したときだけです（途中で終了しても、その時点までの集中時間が記録されます）。</p>
 
+      <div class="space-box">
+        <h3>宇宙の旅（地球からの距離）</h3>
+        <div class="space-head">
+          <div id="spaceOrb" class="space-orb" aria-hidden="true"></div>
+          <div>
+            <div id="spaceCurrent" class="space-current">現在地：地球</div>
+            <div id="spaceDistance" class="space-distance"></div>
+            <div id="spaceNext" class="note"></div>
+          </div>
+        </div>
+        <div class="space-bar" role="progressbar" aria-label="次の惑星までの進捗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="spaceBarWrap">
+          <div id="spaceBar" class="space-fill"></div>
+        </div>
+        <ul id="planetList" class="planet-list"></ul>
+        <p class="note">勉強1分で1m進みます。到達距離は、地球からの実際の平均距離の比率をもとに、遊べる縮尺に調整しています（実距離も併記）。惑星に到達するとアプリのテーマがその惑星の色に変わります。</p>
+      </div>
+
       <div class="today-box">
         <h3>今日の記録</h3>
         <div id="todaySummary" class="today-summary">まだ記録がありません</div>
@@ -147,6 +164,10 @@
         <input id="soundToggle" type="checkbox" checked>
       </label>
 
+      <h3>惑星テーマ（宇宙の旅）</h3>
+      <div id="planetThemeList" class="accent-list"></div>
+      <p class="note">「自動（現在地）」では到達した惑星のテーマが自動で適用されます。到達済みの惑星は個別に選ぶこともできます。惑星テーマはアクセントカラーより優先されます。「使わない」を選ぶと従来のテーマに戻ります。</p>
+
       <h3>アクセントカラー（レベル特典）</h3>
       <div id="accentList" class="accent-list"></div>
       <p class="note">レベルアップで新しいカラーが解放されます。未解放のものは必要なレベルが表示されます。</p>
@@ -197,7 +218,7 @@
     <!-- レベルアップお祝い -->
     <div id="celebrationModal" class="modal-overlay celebration-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="celebrationTitle">
       <div class="modal-card celebration-card">
-        <div class="celebration-emoji" aria-hidden="true">🎉</div>
+        <div id="celebrationEmoji" class="celebration-emoji" aria-hidden="true">🎉</div>
         <h2 id="celebrationTitle">レベルアップ！</h2>
         <div id="celebrationBody"></div>
         <button type="button" id="celebrationCloseBtn" class="btn accent">やった！</button>
@@ -209,6 +230,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=1"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

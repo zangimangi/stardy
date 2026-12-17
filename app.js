@@ -19,7 +19,7 @@ function defaultState() {
   ];
   return {
     version: 1,
-    settings: { focusMin: 25, breakMin: 5, theme: "light", sound: true },
+    settings: { focusMin: 25, breakMin: 5, theme: "light", sound: true, planetTheme: "auto" },
     tags,
     selectedTagId: tags[0].id,
     records: [], // {id, date, tagId, durationSec, cycles, endedAt}
@@ -31,6 +31,7 @@ function defaultState() {
       xp: 0,
       maxLevel: 1, // 到達した最高レベル（称号・テーマ解放の基準）
       accent: "default",
+      maxDistanceM: null, // 到達判定済みの最大距離(m)。初回は現在値で初期化しお祝いは出さない
     },
   };
 }
@@ -144,6 +145,149 @@ const ACCENTS = [
   { id: "gold", name: "黄金", level: 12, swatch: "#8a6d1f" },
 ];
 const ALL_CLEAR_BONUS_XP = 20;
+
+/* ---------- 宇宙の旅：惑星到達システム ----------
+   勉強1分 = 1m。累計勉強分数が地球から進んだ距離になる。
+   実距離では到達不可能なため、地球からの平均距離の比率をもとに縮尺した
+   しきい値（累計分 = m）で到達判定する。順序は地球からの距離順。 */
+const EARTH = { id: "earth", name: "地球", threshold: 0, realKm: 0, color: "#3a7bd5", color2: "#57b06a", desc: "出発地点" };
+const PLANETS = [
+  { id: "venus",   name: "金星",   threshold: 600,   realKm: 41900000,   color: "#d9a441", color2: "#f2d492", desc: "明けの明星" },
+  { id: "mars",    name: "火星",   threshold: 1200,  realKm: 78300000,   color: "#c1553b", color2: "#e08a63", desc: "赤い惑星" },
+  { id: "mercury", name: "水星",   threshold: 1800,  realKm: 91600000,   color: "#9a8f85", color2: "#c9beb2", desc: "太陽に最も近い惑星" },
+  { id: "sun",     name: "太陽",   threshold: 3000,  realKm: 149600000,  color: "#e8760a", color2: "#ffc93a", desc: "太陽系の中心" },
+  { id: "jupiter", name: "木星",   threshold: 9000,  realKm: 628700000,  color: "#c89b6d", color2: "#e8d3ae", desc: "太陽系最大の惑星" },
+  { id: "saturn",  name: "土星",   threshold: 18000, realKm: 1280000000, color: "#cbb26a", color2: "#efe0b0", desc: "環を持つ惑星" },
+  { id: "uranus",  name: "天王星", threshold: 36000, realKm: 2720000000, color: "#5fb8b5", color2: "#a8e0dd", desc: "横倒しの惑星" },
+  { id: "neptune", name: "海王星", threshold: 60000, realKm: 4350000000, color: "#3556c9", color2: "#7d9bf0", desc: "太陽系最果ての惑星" },
+];
+function totalStudyMinutes() {
+  return Math.floor(state.records.reduce((a, r) => a + (r.durationSec || 0), 0) / 60);
+}
+function distanceM() { return totalStudyMinutes(); } // 1分 = 1m
+function currentPlanet(dist) {
+  let cur = EARTH;
+  for (const p of PLANETS) if (dist >= p.threshold) cur = p;
+  return cur;
+}
+function nextPlanet(dist) {
+  return PLANETS.find((p) => dist < p.threshold) || null;
+}
+function reachedPlanets() {
+  const max = Math.max(distanceM(), state.game.maxDistanceM || 0);
+  return PLANETS.filter((p) => max >= p.threshold);
+}
+function fmtNum(n) { return n.toLocaleString("ja-JP"); }
+function fmtRealKm(km) {
+  if (km >= 100000000) return `約${(km / 100000000).toFixed(1)}億km`;
+  return `約${fmtNum(Math.round(km / 10000))}万km`;
+}
+/* 到達チェック：記録追加後に呼ぶ。新規到達があればお祝いを表示する */
+function syncPlanets(celebrate) {
+  const dist = distanceM();
+  if (state.game.maxDistanceM == null) {
+    state.game.maxDistanceM = dist; // 既存データの初期化（遡ってお祝いしない）
+    save();
+    return;
+  }
+  if (dist <= state.game.maxDistanceM) return;
+  const before = state.game.maxDistanceM;
+  state.game.maxDistanceM = dist;
+  save();
+  if (!celebrate) return;
+  const newly = PLANETS.filter((p) => before < p.threshold && dist >= p.threshold);
+  if (newly.length) {
+    const p = newly[newly.length - 1];
+    setTimeout(() => showPlanetCelebration(p, newly.length), 700);
+  }
+}
+function showPlanetCelebration(planet, count) {
+  document.getElementById("celebrationEmoji").textContent = "🪐";
+  document.getElementById("celebrationTitle").textContent = `${planet.name}に到達！`;
+  document.getElementById("celebrationBody").innerHTML =
+    `<p>地球から ${fmtNum(distanceM())}m（勉強 ${fmtNum(totalStudyMinutes())}分）進んで、${esc(planet.name)}（${esc(planet.desc)}）に到達しました。</p>` +
+    `<p class="note">実際の地球からの平均距離は${fmtRealKm(planet.realKm)}。テーマが${esc(planet.name)}の色に変わりました（設定で変更できます）。</p>` +
+    (count > 1 ? `<p class="note">一度に${count}つの天体に到達しました！</p>` : "");
+  document.getElementById("celebrationModal").classList.remove("hidden");
+}
+function applyPlanetTheme() {
+  const mode = state.settings.planetTheme || "auto";
+  let planet = null;
+  if (mode === "auto") planet = currentPlanet(distanceM());
+  else if (mode !== "off") {
+    const found = [EARTH, ...PLANETS].find((p) => p.id === mode);
+    if (found && (found.id === "earth" || reachedPlanets().some((p) => p.id === found.id))) planet = found;
+    else planet = currentPlanet(distanceM());
+  }
+  if (planet) document.documentElement.dataset.planet = planet.id;
+  else delete document.documentElement.dataset.planet;
+}
+function renderSpace() {
+  const dist = distanceM();
+  const cur = currentPlanet(dist);
+  const next = nextPlanet(dist);
+  const orb = document.getElementById("spaceOrb");
+  orb.style.background = `radial-gradient(circle at 32% 30%, ${cur.color2}, ${cur.color} 68%)`;
+  document.getElementById("spaceCurrent").textContent =
+    cur.id === "earth" ? "現在地：地球（出発）" : `現在地：${cur.name}（${cur.desc}）`;
+  document.getElementById("spaceDistance").textContent =
+    `地球から ${fmtNum(dist)}m（${(dist / 1000).toFixed(2)}km）／ 累計勉強 ${fmtNum(totalStudyMinutes())}分`;
+  const prevThreshold = cur.threshold;
+  let pct = 100;
+  if (next) {
+    const remain = next.threshold - dist;
+    pct = Math.min(100, Math.max(0, Math.round(((dist - prevThreshold) / (next.threshold - prevThreshold)) * 100)));
+    document.getElementById("spaceNext").textContent =
+      `次の目的地は${next.name}まで あと ${fmtNum(remain)}m（勉強 ${fmtNum(remain)}分）`;
+  } else {
+    document.getElementById("spaceNext").textContent = "太陽系の全天体に到達しました！ 宇宙の旅は続きます。";
+  }
+  document.getElementById("spaceBar").style.width = `${pct}%`;
+  document.getElementById("spaceBarWrap").setAttribute("aria-valuenow", String(pct));
+  const reached = reachedPlanets();
+  document.getElementById("planetList").innerHTML = PLANETS.map((p) => {
+    const done = reached.some((r) => r.id === p.id);
+    const isCur = cur.id === p.id;
+    return `<li class="${done ? "reached" : ""} ${isCur ? "current" : ""}">
+      <span class="planet-dot" style="background:radial-gradient(circle at 32% 30%, ${p.color2}, ${p.color} 68%)"></span>
+      <span class="planet-name">${esc(p.name)}</span>
+      <span class="planet-meta">${fmtNum(p.threshold)}m（${fmtNum(p.threshold)}分）・実距離 ${fmtRealKm(p.realKm)}</span>
+      <span class="planet-status">${isCur ? "現在地" : done ? "到達済み" : `あと${fmtNum(p.threshold - dist)}m`}</span>
+    </li>`;
+  }).join("");
+  applyPlanetTheme();
+}
+function renderPlanetThemeSettings() {
+  const list = document.getElementById("planetThemeList");
+  const mode = state.settings.planetTheme || "auto";
+  const reached = reachedPlanets();
+  const options = [
+    { id: "auto", name: "自動（現在地）", swatch: currentPlanet(distanceM()).color, locked: false },
+    { id: "earth", name: "地球", swatch: EARTH.color, locked: false },
+    ...PLANETS.map((p) => ({
+      id: p.id, name: p.name, swatch: p.color,
+      locked: !reached.some((r) => r.id === p.id),
+      lockLabel: `${fmtNum(p.threshold)}mで解放`,
+    })),
+    { id: "off", name: "使わない", swatch: "#9a9a9a", locked: false },
+  ];
+  list.innerHTML = options.map((o) => `
+    <button type="button" class="accent-option ${mode === o.id ? "selected" : ""} ${o.locked ? "locked" : ""}"
+      data-planet-theme="${esc(o.id)}" ${o.locked ? "disabled" : ""} aria-pressed="${mode === o.id}">
+      <span class="swatch" style="background:${esc(o.swatch)}"></span>${esc(o.name)}
+      ${o.locked ? `<span class="lock-level">${esc(o.lockLabel)}</span>` : ""}
+    </button>`).join("");
+  list.querySelectorAll("[data-planet-theme]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.settings.planetTheme = btn.dataset.planetTheme;
+      save();
+      applyPlanetTheme();
+      renderPlanetThemeSettings();
+      toast("惑星テーマを変更しました");
+    });
+  });
+}
+
 
 /* デイリー候補50個: [id, タイトル, XP, 自動判定タイプ, 目標値]
    タイプ: focusMin=今日の合計集中分 / sessions=記録回数 / cycles=ポモドーロ完了サイクル数
@@ -342,6 +486,7 @@ function showCelebration() {
   if (!pendingCelebration) return;
   const { toLevel, items } = pendingCelebration;
   pendingCelebration = null;
+  document.getElementById("celebrationEmoji").textContent = "🎉";
   document.getElementById("celebrationTitle").textContent = `レベルアップ！ Lv.${toLevel}`;
   document.getElementById("celebrationBody").innerHTML =
     `<p>称号「${esc(titleForLevel(toLevel))}」</p>` +
@@ -687,7 +832,10 @@ document.getElementById("finishBtn").addEventListener("click", () => {
   resetTimer();
   reconcileAutoTasks();
   renderAll();
-  toast(`「${tag.name}」${formatDuration(totalSec)}を記録しました`);
+  syncPlanets(true);
+  renderSpace();
+  renderPlanetThemeSettings();
+  toast(`「${tag.name}」${formatDuration(totalSec)}を記録しました（宇宙を ${fmtNum(Math.floor(totalSec / 60))}m 進みました）`);
   syncBadges(true);
   renderBadges();
 });
@@ -1022,6 +1170,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = state.settings.theme;
   document.getElementById("themeToggle").checked = state.settings.theme === "dark";
   applyAccent();
+  applyPlanetTheme();
 }
 function applyAccent() {
   const accent = ACCENTS.find((a) => a.id === state.game.accent);
@@ -1139,6 +1288,8 @@ function renderAll() {
   renderStats();
   renderDaily();
   renderAccentSettings();
+  renderSpace();
+  renderPlanetThemeSettings();
   renderTimer();
 }
 
@@ -1149,6 +1300,7 @@ resetTimer();
 syncPerks(true);
 reconcileAutoTasks();
 syncBadges(true);
+syncPlanets(false);
 renderAll();
 setInterval(tick, 200);
 
