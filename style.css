@@ -1288,3 +1288,25 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   .git-edge.active, .git-node.buyable .git-node-ring { animation: none; }
 }
+
+/* ---------- スキル詳細ポップアップ ---------- */
+.skill-popup-overlay {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+  background: rgba(2,4,16,.72); backdrop-filter: blur(3px); padding: 18px;
+}
+.skill-popup-overlay.hidden { display: none; }
+.skill-popup-card {
+  position: relative; width: min(420px, 100%); padding: 20px 20px 18px;
+  background: rgba(10,16,44,.97); border: 1px solid rgba(90,200,255,.5);
+  border-radius: 14px; box-shadow: var(--shadow), var(--hud-glow);
+  animation: skillPopupIn .18s ease-out;
+}
+@keyframes skillPopupIn { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+.skill-popup-close { position: absolute; top: 10px; right: 10px; }
+.skill-popup-meta { display: grid; gap: 6px; margin: 12px 0; }
+.skill-popup-meta div { display: flex; gap: 12px; font-size: .92rem; }
+.skill-popup-meta dt { flex: none; width: 64px; color: var(--muted); font-weight: 700; }
+.skill-popup-meta dd { margin: 0; font-weight: 700; }
+.skill-popup-reason { color: var(--danger); font-size: .9rem; font-weight: 700; margin: 8px 0; }
+.skill-popup-buy { width: 100%; padding: 11px; font-size: 1rem; }
+@media (prefers-reduced-motion: reduce) { .skill-popup-card { animation: none; } }

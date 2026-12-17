@@ -1070,34 +1070,51 @@ function renderSkillTree() {
   });
   renderSkillDetail();
 }
+let skillPopupOpen = false;
 function selectSkill(id) {
   selectedSkillId = id;
+  skillPopupOpen = true;
   renderSkillTree();
 }
+function closeSkillPopup() {
+  skillPopupOpen = false;
+  document.getElementById("skillPopup").classList.add("hidden");
+}
 function renderSkillDetail() {
-  const detail = document.getElementById("skillDetail");
+  const popup = document.getElementById("skillPopup");
   const skill = SKILL_BY_ID[selectedSkillId];
-  if (!skill) {
-    detail.innerHTML = `<p class="note">ノードを押すと詳細が表示されます。</p>`;
-    return;
-  }
+  if (!skill || !skillPopupOpen) { popup.classList.add("hidden"); return; }
   const branch = SKILL_BRANCHES.find((b) => b.id === skill.branch);
   const rank = skillRank(skill.id);
   const cls = skillStateClass(skill);
   const canBuy = cls.includes("buyable");
-  const status = cls === "owned" ? `Lv.${rank}/${skill.maxRank} 完了`
-    : cls === "locked" ? `前提: ${skill.requires.map((req) => `${SKILL_BY_ID[req.id].name} Lv.${req.rank}`).join("＋")}`
-    : cls.includes("poor") ? `SP不足（あと${skill.cost - availableSp()} SP）`
-    : `SP ${skill.cost} で Lv.${rank + 1} に強化`;
-  detail.innerHTML = `
+  const reason = cls === "owned" ? "取得完了"
+    : cls === "locked" ? `前提未達: ${skill.requires.map((req) => `${SKILL_BY_ID[req.id].name} Lv.${req.rank}`).join("＋")} が必要`
+    : cls.includes("poor") ? `SP不足（必要 ${skill.cost} SP / 保有 ${availableSp()} SP）`
+    : "";
+  const levelText = rank >= skill.maxRank
+    ? `Lv.${rank}/${skill.maxRank}（最大）`
+    : `Lv.${rank}/${skill.maxRank} → 次は Lv.${rank + 1}`;
+  const prereqText = skill.requires.length
+    ? skill.requires.map((req) => `${SKILL_BY_ID[req.id].name} Lv.${req.rank}`).join("＋")
+    : "なし";
+  document.getElementById("skillPopupBody").innerHTML = `
     <div class="skill-detail-head">
       <span class="skill-icon" style="color:${branch.color}">${skillIconSvg(skill.icon)}</span>
-      <strong>${esc(skill.name)}</strong>
+      <strong id="skillPopupTitle">${esc(skill.name)}</strong>
       ${skill.unique ? `<span class="skill-unique-badge">ユニーク</span>` : ""}
-      <span class="skill-rank">Lv.${rank}/${skill.maxRank}${rank < skill.maxRank && !skill.unique ? `（Lv.${skill.maxRank}で次へ）` : ""}</span>
-      <button type="button" id="skillBuyBtn" class="btn ${canBuy ? "go" : "ghost"}" ${canBuy ? "" : "disabled"}>${esc(status)}</button>
     </div>
-    <p class="skill-detail-desc">${esc(skill.desc)}</p>`;
+    <p class="skill-detail-desc">${esc(skill.desc)}</p>
+    <dl class="skill-popup-meta">
+      <div><dt>レベル</dt><dd>${levelText}</dd></div>
+      <div><dt>必要SP</dt><dd>${rank >= skill.maxRank ? "—" : `${skill.cost} SP（保有 ${availableSp()} SP）`}</dd></div>
+      <div><dt>前提</dt><dd>${esc(prereqText)}</dd></div>
+    </dl>
+    ${reason ? `<p class="skill-popup-reason">${esc(reason)}</p>` : ""}
+    <button type="button" id="skillBuyBtn" class="btn ${canBuy ? "go" : "ghost"} skill-popup-buy" ${canBuy ? "" : "disabled"}>
+      ${rank >= skill.maxRank ? "取得完了" : `SP ${skill.cost} で Lv.${rank + 1} に強化`}
+    </button>`;
+  popup.classList.remove("hidden");
   const buyBtn = document.getElementById("skillBuyBtn");
   if (buyBtn && canBuy) buyBtn.addEventListener("click", () => buySkill(skill.id));
 }
@@ -1125,6 +1142,10 @@ function closeSkillTree() {
 }
 document.getElementById("playerCardBtn").addEventListener("click", openSkillTree);
 document.getElementById("skillCloseBtn").addEventListener("click", closeSkillTree);
+document.getElementById("skillPopupClose").addEventListener("click", closeSkillPopup);
+document.getElementById("skillPopup").addEventListener("click", (e) => {
+  if (e.target === e.currentTarget) closeSkillPopup();
+});
 document.getElementById("skillModal").addEventListener("click", (e) => {
   if (e.target === e.currentTarget) closeSkillTree();
 });
