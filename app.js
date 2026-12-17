@@ -543,7 +543,7 @@ function renderProgress() {
   const next = nextPlace(dist);
   const reached = reachedPlaces();
   document.getElementById("progressSummary").innerHTML =
-    `<div class="progress-stat"><span class="progress-num">${fmtKm(dist)}</span><span class="progress-cap">地球からの距離（累計勉強 ${fmtNum(totalStudyMinutes())}分・基礎速度 1時間で${fmtKm(60 * distanceMultiplier())}／×${distanceMultiplier().toFixed(2)}）</span></div>` +
+    `<div class="progress-stat"><span class="progress-num">${fmtKm(dist)}</span><span class="progress-cap">累計距離</span></div>` +
     `<div class="progress-stat"><span class="progress-num">${esc(cur.name)}</span><span class="progress-cap">現在地（${esc(cur.desc)}）</span></div>` +
     `<div class="progress-stat"><span class="progress-num">${next ? `あと${fmtKm(next.km - dist)}` : "到達完了"}</span><span class="progress-cap">${next ? `次の目標：${esc(next.name)}（勉強 約${fmtNum(remainingStudyMinutes(next.km - dist))}分）` : "全目的地到達"}</span></div>`;
 
