@@ -144,35 +144,18 @@ const ALL_CLEAR_BONUS_XP = 20;
 /* ---------- 星間航路：距離システム ----------
    勉強1分 = 1km（実距離）。東京を出発し、日本の都市→世界の都市・国→宇宙へ進む。
    距離は東京からの直線距離／地球からの平均距離の概数（km）。順序は距離の昇順。 */
-const START_PLACE = { id: "tokyo", name: "東京", km: 0, color: "#3a7bd5", color2: "#7db3e8", desc: "出発地点", area: "日本" };
+const START_PLACE = { id: "earth", name: "地球", km: 0, realKm: 0, color: "#3a7bd5", color2: "#7db3e8", desc: "出発地点", area: "宇宙" };
 const DESTINATIONS = [
-  { id: "yokosuka",  name: "横須賀",       km: 60,         color: "#2a7f9e", color2: "#7fd4e8", desc: "軍港のまち", area: "日本" },
-  { id: "shizuoka",  name: "静岡",         km: 150,        color: "#3fa97c", color2: "#8fe0b8", desc: "富士山のふもと", area: "日本" },
-  { id: "nagoya",    name: "名古屋",       km: 260,        color: "#c9920e", color2: "#f2d492", desc: "金のしゃちほこ", area: "日本" },
-  { id: "osaka",     name: "大阪",         km: 400,        color: "#e07b39", color2: "#ffb37d", desc: "天下の台所", area: "日本" },
-  { id: "hiroshima", name: "広島",         km: 680,        color: "#d65a5a", color2: "#ff9d9d", desc: "平和のまち", area: "日本" },
-  { id: "sapporo",   name: "札幌",         km: 830,        color: "#7db3e8", color2: "#cfe6ff", desc: "北の大地", area: "日本" },
-  { id: "fukuoka",   name: "福岡",         km: 880,        color: "#e8a13a", color2: "#ffd28a", desc: "屋台のまち", area: "日本" },
-  { id: "seoul",     name: "ソウル",       km: 1260,       color: "#b5527a", color2: "#f2a8c4", desc: "韓国の首都", area: "世界" },
-  { id: "naha",      name: "那覇",         km: 1550,       color: "#2ab7a9", color2: "#8fe8dd", desc: "南の島・沖縄", area: "日本" },
-  { id: "taipei",    name: "台北",         km: 2100,       color: "#e85a7d", color2: "#ffb3c4", desc: "台湾の首都", area: "世界" },
-  { id: "hongkong",  name: "香港",         km: 2900,       color: "#d64545", color2: "#ffb37d", desc: "100万ドルの夜景", area: "世界" },
-  { id: "singapore", name: "シンガポール", km: 5300,       color: "#e05252", color2: "#a8e0dd", desc: "マーライオンの国", area: "世界" },
-  { id: "honolulu",  name: "ホノルル",     km: 6200,       color: "#2ab7d6", color2: "#ffe28a", desc: "ハワイの楽園", area: "世界" },
-  { id: "sydney",    name: "シドニー",     km: 7800,       color: "#4f7cff", color2: "#a8c4ff", desc: "オペラハウス", area: "世界" },
-  { id: "london",    name: "ロンドン",     km: 9600,       color: "#8a7fd6", color2: "#c4b8ff", desc: "霧の都", area: "世界" },
-  { id: "paris",     name: "パリ",         km: 9700,       color: "#d67fb5", color2: "#ffc4e0", desc: "花の都", area: "世界" },
-  { id: "newyork",   name: "ニューヨーク", km: 10800,      color: "#f2b63a", color2: "#ffe28a", desc: "眠らない街", area: "世界" },
-  { id: "earthloop", name: "地球一周",     km: 40000,      color: "#3a7bd5", color2: "#57b06a", desc: "地球をぐるり一周", area: "世界" },
-  { id: "moon",      name: "月",           km: 384400,     color: "#b8bcc9", color2: "#eef0f5", desc: "地球の衛星", area: "宇宙" },
-  { id: "venus",     name: "金星",         km: 41900000,   color: "#d9a441", color2: "#f2d492", desc: "明けの明星", area: "宇宙" },
-  { id: "mars",      name: "火星",         km: 78300000,   color: "#c1553b", color2: "#e08a63", desc: "赤い惑星", area: "宇宙" },
-  { id: "mercury",   name: "水星",         km: 91600000,   color: "#9a8f85", color2: "#c9beb2", desc: "太陽に最も近い惑星", area: "宇宙" },
-  { id: "sun",       name: "太陽",         km: 149600000,  color: "#e8760a", color2: "#ffc93a", desc: "太陽系の中心", area: "宇宙" },
-  { id: "jupiter",   name: "木星",         km: 628000000,  color: "#c89b6d", color2: "#e8d3ae", desc: "太陽系最大の惑星", area: "宇宙" },
-  { id: "saturn",    name: "土星",         km: 1275000000, color: "#cbb26a", color2: "#efe0b0", desc: "環を持つ惑星", area: "宇宙" },
-  { id: "uranus",    name: "天王星",       km: 2720000000, color: "#5fb8b5", color2: "#a8e0dd", desc: "横倒しの惑星", area: "宇宙" },
-  { id: "neptune",   name: "海王星",       km: 4350000000, color: "#3556c9", color2: "#7d9bf0", desc: "太陽系最果ての惑星", area: "宇宙" },
+  { id: "iss",     name: "ISS",    km: 400,   realKm: 400,        color: "#9fd8e8", color2: "#e8f6ff", desc: "国際宇宙ステーション", area: "宇宙" },
+  { id: "moon",    name: "月",     km: 1500,  realKm: 384400,     color: "#b8bcc9", color2: "#eef0f5", desc: "地球の衛星", area: "宇宙" },
+  { id: "venus",   name: "金星",   km: 3000,  realKm: 41900000,   color: "#d9a441", color2: "#f2d492", desc: "明けの明星", area: "宇宙" },
+  { id: "mars",    name: "火星",   km: 5000,  realKm: 78300000,   color: "#c1553b", color2: "#e08a63", desc: "赤い惑星", area: "宇宙" },
+  { id: "mercury", name: "水星",   km: 7000,  realKm: 91600000,   color: "#9a8f85", color2: "#c9beb2", desc: "太陽に最も近い惑星", area: "宇宙" },
+  { id: "sun",     name: "太陽",   km: 10000, realKm: 149600000,  color: "#e8760a", color2: "#ffc93a", desc: "太陽系の中心", area: "宇宙" },
+  { id: "jupiter", name: "木星",   km: 20000, realKm: 628000000,  color: "#c89b6d", color2: "#e8d3ae", desc: "太陽系最大の惑星", area: "宇宙" },
+  { id: "saturn",  name: "土星",   km: 35000, realKm: 1275000000, color: "#cbb26a", color2: "#efe0b0", desc: "環を持つ惑星", area: "宇宙" },
+  { id: "uranus",  name: "天王星", km: 60000, realKm: 2720000000, color: "#5fb8b5", color2: "#a8e0dd", desc: "横倒しの惑星", area: "宇宙" },
+  { id: "neptune", name: "海王星", km: 90000, realKm: 4350000000, color: "#3556c9", color2: "#7d9bf0", desc: "太陽系最果ての惑星", area: "宇宙" },
 ];
 function totalStudyMinutes() {
   return Math.floor(state.records.reduce((a, r) => a + (r.durationSec || 0), 0) / 60);
@@ -221,7 +204,7 @@ function showPlaceCelebration(place, count) {
   document.getElementById("celebrationEmoji").textContent = place.area === "宇宙" ? "🪐" : "🚀";
   document.getElementById("celebrationTitle").textContent = `${place.name}に到達！`;
   document.getElementById("celebrationBody").innerHTML =
-    `<p>東京から ${fmtKm(distanceKm())}（勉強 ${fmtNum(totalStudyMinutes())}分）進んで、${esc(place.name)}（${esc(place.desc)}）に到達しました。</p>` +
+    `<p>地球から ${fmtKm(distanceKm())}（勉強 ${fmtNum(totalStudyMinutes())}分）進んで、${esc(place.name)}（${esc(place.desc)}）に到達しました。</p>` +
     `<p class="note">テーマが${esc(place.name)}の色に変わりました（設定で変更できます）。</p>` +
     (count > 1 ? `<p class="note">一度に${count}か所に到達しました！</p>` : "");
   document.getElementById("celebrationModal").classList.remove("hidden");
@@ -231,8 +214,8 @@ function applyPlaceTheme() {
   let place = null;
   if (mode === "auto") place = currentPlace(distanceKm());
   else if (mode !== "off") {
-    const found = [START_PLACE, ...DESTINATIONS].find((p) => p.id === mode || (mode === "earth" && p.id === "tokyo"));
-    if (found && (found.id === "tokyo" || reachedPlaces().some((p) => p.id === found.id))) place = found;
+    const found = [START_PLACE, ...DESTINATIONS].find((p) => p.id === mode || (mode === "tokyo" && p.id === "earth"));
+    if (found && (found.id === "earth" || reachedPlaces().some((p) => p.id === found.id))) place = found;
     else place = currentPlace(distanceKm());
   }
   const root = document.documentElement;
@@ -253,15 +236,15 @@ function placeListHtml(dist, cur, reached) {
     return `<li class="${done ? "reached" : ""} ${isCur ? "current" : ""}">
       <span class="planet-dot" style="background:radial-gradient(circle at 32% 30%, ${p.color2}, ${p.color} 68%)"></span>
       <span class="planet-name">${esc(p.name)}</span>
-      <span class="planet-meta">${esc(p.area)}・東京から ${fmtKm(p.km)}（勉強 ${fmtNum(p.km)}分）</span>
+      <span class="planet-meta">地球から実距離 約${fmtKm(p.realKm)}（勉強 ${fmtNum(p.km)}分で到達）</span>
       <span class="planet-status">${isCur ? "現在地" : done ? "到達済み" : `あと${fmtKm(p.km - dist)}`}</span>
     </li>`;
   }).join("");
 }
 
 /* 進捗タブ：航路マップ（主要地点を対数スケールで配置し、現在地マーカーを移動） */
-const MAP_PLACE_IDS = ["tokyo", "yokosuka", "osaka", "naha", "honolulu", "newyork", "earthloop", "moon", "sun", "neptune"];
-const MAP_MIN_KM = 60, MAP_MAX_KM = 4350000000;
+const MAP_PLACE_IDS = ["earth", "iss", "moon", "venus", "mars", "mercury", "sun", "jupiter", "saturn", "uranus", "neptune"];
+const MAP_MIN_KM = 400, MAP_MAX_KM = 90000;
 function placeMapX(km) {
   const lo = Math.log10(MAP_MIN_KM), hi = Math.log10(MAP_MAX_KM);
   return 92 + ((Math.log10(Math.max(km, MAP_MIN_KM)) - lo) / (hi - lo)) * 556; // 92..648
@@ -278,16 +261,16 @@ function renderProgress() {
   const next = nextPlace(dist);
   const reached = reachedPlaces();
   document.getElementById("progressSummary").innerHTML =
-    `<div class="progress-stat"><span class="progress-num">${fmtKm(dist)}</span><span class="progress-cap">東京からの距離（累計勉強 ${fmtNum(totalStudyMinutes())}分）</span></div>` +
+    `<div class="progress-stat"><span class="progress-num">${fmtKm(dist)}</span><span class="progress-cap">地球からの距離（累計勉強 ${fmtNum(totalStudyMinutes())}分）</span></div>` +
     `<div class="progress-stat"><span class="progress-num">${esc(cur.name)}</span><span class="progress-cap">現在地（${esc(cur.desc)}）</span></div>` +
     `<div class="progress-stat"><span class="progress-num">${next ? `あと${fmtKm(next.km - dist)}` : "到達完了"}</span><span class="progress-cap">${next ? `次の目的地：${esc(next.name)}（勉強 ${fmtNum(next.km - dist)}分）` : "全目的地到達"}</span></div>`;
   const W = 720, H = 360;
   const bodies = MAP_PLACE_IDS.map((id) => [START_PLACE, ...DESTINATIONS].find((p) => p.id === id));
   const pts = bodies.map((p, i) => ({
     p,
-    x: p.id === "tokyo" ? 44 : placeMapX(p.km),
+    x: p.id === "earth" ? 44 : placeMapX(p.km),
     y: i % 2 === 0 ? 218 : 128,
-    r: p.id === "sun" ? 30 : p.id === "jupiter" ? 24 : p.id === "tokyo" ? 18 : p.area === "宇宙" ? 16 : 13,
+    r: p.id === "sun" ? 30 : p.id === "jupiter" ? 24 : p.id === "earth" ? 18 : 16,
   }));
   let seed = 42;
   const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
@@ -308,7 +291,7 @@ function renderProgress() {
   }
   const bodySvg = pts.map((pt) => {
     const p = pt.p;
-    const done = p.id === "tokyo" || reached.some((r) => r.id === p.id);
+    const done = p.id === "earth" || reached.some((r) => r.id === p.id);
     const isCur = cur.id === p.id;
     const isNext = next && next.id === p.id;
     const below = pt.y > 180;
@@ -321,7 +304,7 @@ function renderProgress() {
       ${isNext ? `<circle cx="${pt.x}" cy="${pt.y}" r="${pt.r + 9}" class="map-pulse"/>` : ""}
       <circle cx="${pt.x}" cy="${pt.y}" r="${pt.r}" fill="url(#grad-${p.id})" class="map-orb"/>
       <text x="${textX}" y="${labelY}" class="map-label" text-anchor="${anchor}">${esc(p.name)}${isCur ? "（現在地）" : ""}</text>
-      <text x="${textX}" y="${subY}" class="map-sub" text-anchor="${anchor}">${p.id === "tokyo" ? "出発" : done ? "到達済み" : fmtKm(p.km)}</text>
+      <text x="${textX}" y="${subY}" class="map-sub" text-anchor="${anchor}">${p.id === "earth" ? "出発" : done ? "到達済み" : fmtKm(p.km)}</text>
     </g>`;
   }).join("");
   const defs = bodies.map((p) => `<radialGradient id="grad-${p.id}" cx="35%" cy="32%" r="80%">
@@ -345,7 +328,7 @@ function renderPlaceThemeSettings() {
   const reached = reachedPlaces();
   const options = [
     { id: "auto", name: "自動（現在地）", swatch: currentPlace(distanceKm()).color, locked: false },
-    { id: "tokyo", name: "東京", swatch: START_PLACE.color, locked: false },
+    { id: "earth", name: "地球", swatch: START_PLACE.color, locked: false },
     ...DESTINATIONS.map((p) => ({
       id: p.id, name: p.name, swatch: p.color,
       locked: !reached.some((r) => r.id === p.id),
