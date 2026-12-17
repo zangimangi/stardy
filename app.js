@@ -519,12 +519,13 @@ function bgThemeUnlocked(id) {
   if (id === "earth") return true;
   return reachedPlaces().some((p) => p.id === id);
 }
-function nextDestination() {
-  return nextPlace(distanceKm()) || DESTINATIONS[DESTINATIONS.length - 1];
+/* 「自動」テーマは次の目的地ではなく現在地の天体の色調にする */
+function autoThemePlace() {
+  return currentPlace(distanceKm());
 }
 function applyBgTheme() {
   const selected = state.settings.bgTheme || "auto";
-  let id = selected === "auto" ? nextDestination().id : selected;
+  let id = selected === "auto" ? autoThemePlace().id : selected;
   if (selected !== "auto" && !bgThemeUnlocked(id)) id = "earth";
   document.body.dataset.bgTheme = id;
   // v38: 背景は画像ではなくCSSの宇宙背景。テーマ天体の色をCSS変数で渡す。
@@ -534,7 +535,7 @@ function applyBgTheme() {
   const label = document.getElementById("windowTarget");
   if (label) {
     const place = BG_THEMES.find((p) => p.id === id);
-    label.textContent = selected === "auto" ? `次の目的地 ${place.name}` : place.name;
+    label.textContent = selected === "auto" ? `現在地 ${place.name}` : place.name;
   }
   return selected;
 }
@@ -545,9 +546,9 @@ function renderBgThemes() {
   const current = applyBgTheme();
   const list = document.getElementById("bgThemeList");
   if (!list) return;
-  const autoPlace = nextDestination();
+  const autoPlace = autoThemePlace();
   const autoBtn = `<button type="button" class="bg-theme-btn ${current === "auto" ? "selected" : ""}"
-      data-bg-theme="auto" aria-pressed="${current === "auto"}" aria-label="背景テーマ 自動（次の目的地 ${esc(autoPlace.name)}）">
+      data-bg-theme="auto" aria-pressed="${current === "auto"}" aria-label="背景テーマ 自動（現在地 ${esc(autoPlace.name)}）">
     <span class="bg-theme-preview" style="background:
       radial-gradient(1px 1px at 22% 30%, rgba(255,255,255,.9), transparent 60%),
       radial-gradient(1px 1px at 64% 18%, rgba(255,255,255,.7), transparent 60%),
@@ -555,7 +556,7 @@ function renderBgThemes() {
       radial-gradient(ellipse at 12% 108%, ${autoPlace.color}66, transparent 62%),
       linear-gradient(180deg, #0a0e12, #07090b)"></span>
     <span class="bg-theme-name">自動</span>
-    <span class="bg-theme-status">${current === "auto" ? "選択中" : `次の目的地 ${esc(autoPlace.name)}`}</span>
+    <span class="bg-theme-status">${current === "auto" ? "選択中" : `現在地 ${esc(autoPlace.name)}`}</span>
   </button>`;
   list.innerHTML = autoBtn + BG_THEMES.map((p) => {
     const unlocked = bgThemeUnlocked(p.id);
@@ -582,7 +583,7 @@ function renderBgThemes() {
       state.settings.bgTheme = btn.dataset.bgTheme;
       save();
       renderBgThemes();
-      const name = btn.dataset.bgTheme === "auto" ? "自動（次の目的地）"
+      const name = btn.dataset.bgTheme === "auto" ? "自動（現在地）"
         : BG_THEMES.find((p) => p.id === btn.dataset.bgTheme).name;
       toast(`背景テーマを「${name}」に変更しました`);
     });
@@ -638,9 +639,10 @@ function showPlaceCelebration(place, count, bonusXp) {
   document.getElementById("celebrationModal").classList.remove("hidden");
 }
 /* タイマー左端の進行路：縦型ルート表示。
-   近い順に下から上へ並び、到達済み・現在地・次の目標だけを表示する。
-   それより先の目標は到達するまで伏せ、目標に到達するたびに次の目標が上に現れる。
-   星一覧リストは置かない。 */
+   常時表示は現在地＋次の目標の2行のみ（到達が進んでも縦に伸びない）。
+   全体航路は「全体を見る」ボタンのポップアップで、EARTH〜到達済み・現在地・
+   次の目標までを表示する。それより先の目標は到達するまで伏せ、
+   目標に到達するたびに次の目標が上に現れる。星一覧リストは置かない。 */
 function routeOrbHtml(p, sizeClass) {
   if (p.id === "iss") {
     return `<span class="route-orb iss ${sizeClass}" aria-hidden="true">
@@ -650,29 +652,14 @@ function routeOrbHtml(p, sizeClass) {
   return `<span class="route-orb ${sizeClass}${p.id === "saturn" ? " saturn" : ""}${p.id === "sun" ? " sun" : ""}"
     style="background:radial-gradient(circle at 32% 30%, ${p.color2}, ${p.color} 62%, #0a0e2a 105%)" aria-hidden="true"></span>`;
 }
-function renderProgress() {
-  const dist = distanceKm();
-  const cur = currentPlace(dist);
-  const next = nextPlace(dist);
-  const reached = reachedPlaces();
-  document.getElementById("progressSummary").innerHTML =
-    `<div class="progress-stat"><span class="progress-num">${fmtKm(dist)}</span><span class="progress-cap">累計距離</span></div>` +
-    `<div class="progress-stat"><span class="progress-num">${esc(cur.name)}</span><span class="progress-cap">現在地（${esc(cur.desc)}）</span></div>` +
-    `<div class="progress-stat"><span class="progress-num">${next ? esc(next.name) : "到達完了"}</span><span class="progress-cap">${next ? `次の目標（${esc(next.desc)}）` : "全目的地到達"}</span></div>`;
-
-  // 表示するのは地球・到達済み・次の目標だけ（先の目標は伏せる）
-  const visible = [START_PLACE, ...DESTINATIONS.filter((p) => reached.some((r) => r.id === p.id))];
-  if (next) visible.push(next);
+function routeTrackHtml(visible, cur, next, dist, frac, span) {
   const ROW_H = 104;
   const curIndex = visible.findIndex((p) => p.id === cur.id);
-  const span = next ? Math.max(1, next.km - cur.km) : 1;
-  const frac = next ? Math.min(1, Math.max(0, (dist - cur.km) / span)) : 0;
   // 現在地マーカー（宇宙船）の縦位置: 現在地の行中心から次の目標へ向けて進む
   const shipBottom = curIndex * ROW_H + ROW_H / 2 + (next ? frac * ROW_H : 0);
   const fillHeight = curIndex * ROW_H + ROW_H / 2 + (next ? frac * ROW_H : 0);
 
   const rows = [...visible].reverse().map((p) => {
-    const done = p.id === "earth" || reached.some((r) => r.id === p.id);
     const isCur = cur.id === p.id;
     const isNext = next && next.id === p.id;
     const cls = isNext ? "next" : isCur ? "current" : "reached";
@@ -694,8 +681,7 @@ function renderProgress() {
       </span>
     </div>`;
   }).join("");
-  document.getElementById("progressRoute").innerHTML =
-    `<div class="route-track" style="height:${visible.length * ROW_H}px">
+  return `<div class="route-track" style="height:${visible.length * ROW_H}px">
        <span class="route-line" aria-hidden="true"></span>
        <span class="route-line-fill" style="height:${fillHeight}px" aria-hidden="true"></span>
        ${rows}
@@ -705,6 +691,42 @@ function renderProgress() {
        ${next ? `<span class="route-fade" aria-hidden="true"></span>` : `<div class="route-complete">全目的地到達！</div>`}
      </div>`;
 }
+function renderProgress() {
+  const dist = distanceKm();
+  const cur = currentPlace(dist);
+  const next = nextPlace(dist);
+  const reached = reachedPlaces();
+  document.getElementById("progressSummary").innerHTML =
+    `<div class="progress-stat"><span class="progress-num">${fmtKm(dist)}</span><span class="progress-cap">累計距離</span></div>` +
+    `<div class="progress-stat"><span class="progress-num">${esc(cur.name)}</span><span class="progress-cap">現在地（${esc(cur.desc)}）</span></div>` +
+    `<div class="progress-stat"><span class="progress-num">${next ? esc(next.name) : "到達完了"}</span><span class="progress-cap">${next ? `次の目標（${esc(next.desc)}）` : "全目的地到達"}</span></div>`;
+
+  const span = next ? Math.max(1, next.km - cur.km) : 1;
+  const frac = next ? Math.min(1, Math.max(0, (dist - cur.km) / span)) : 0;
+
+  // 常時表示は現在地＋次の目標のみ（次の目標がなければ現在地のみ）
+  const compact = next ? [cur, next] : [cur];
+  document.getElementById("progressRoute").innerHTML =
+    routeTrackHtml(compact, cur, next, dist, frac, span);
+
+  // 全体航路（ポップアップ）: EARTH・到達済み・次の目標だけ（先の目標は伏せる）
+  const full = [START_PLACE, ...DESTINATIONS.filter((p) => reached.some((r) => r.id === p.id))];
+  if (next) full.push(next);
+  document.getElementById("routeFull").innerHTML =
+    routeTrackHtml(full, cur, next, dist, frac, span);
+}
+function openRouteFull() {
+  renderProgress();
+  document.getElementById("routeModal").classList.remove("hidden");
+}
+function closeRouteFull() {
+  document.getElementById("routeModal").classList.add("hidden");
+}
+document.getElementById("routeFullOpenBtn").addEventListener("click", openRouteFull);
+document.getElementById("routeCloseBtn").addEventListener("click", closeRouteFull);
+document.getElementById("routeModal").addEventListener("click", (e) => {
+  if (e.target === e.currentTarget) closeRouteFull();
+});
 
 
 /* デイリー候補（自動判定のみ）: [id, タイトル, XP, 自動判定タイプ, 目標値]
@@ -1864,6 +1886,7 @@ document.getElementById("celebrationCloseBtn").addEventListener("click", () => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     closeDaily();
+    closeRouteFull();
     closeSkillTree();
     document.getElementById("celebrationModal").classList.add("hidden");
   }

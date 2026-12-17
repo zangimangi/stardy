@@ -3495,3 +3495,35 @@ body::before {
 @media (max-width: 480px) {
   .timer-route .progress-summary { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ============================================================
+   v45: 進行路の常時表示は現在地＋次の目標のみ
+   全体航路は「全体を見る」ボタンのポップアップで表示
+   ============================================================ */
+.route-full-btn {
+  width: 100%;
+  margin-top: 10px;
+  letter-spacing: .18em;
+}
+.route-card { max-width: 520px; }
+.route-full { padding: 12px 6px 4px; }
+.route-full .route-row { gap: 10px; padding: 0 4px; }
+.route-full .route-node { width: 56px; }
+.route-full .route-orb { width: 28px; height: 28px; }
+.route-full .route-orb.big { width: 40px; height: 40px; }
+.route-full .route-orb.iss { width: 46px; height: 24px; }
+.route-full .route-orb.iss.big { width: 56px; height: 29px; }
+.route-full .route-line,
+.route-full .route-line-fill,
+.route-full .route-fade { left: 32px; }
+.route-full .route-ship { left: 33px; }
+.route-full .route-pulse,
+.route-full .route-row.current .route-node::after { width: 56px; height: 56px; }
+.route-full .route-info { padding: 6px 9px; }
+.route-full .route-name { font-size: .95rem; letter-spacing: .14em; gap: 7px; }
+.route-full .route-status { font-size: .66rem; padding: 1px 6px; }
+.route-full .route-desc { font-size: .76rem; }
+.route-full .route-meta { font-size: .78rem; line-height: 1.35; }
+.route-full .route-progress-text { font-size: .7rem; line-height: 1.35; }
+/* 海王星到達後の常時表示（1行）では「全目的地到達！」を天体名に重ねない */
+.timer-route .route-complete { top: -10px; right: 6px; font-size: .82rem; }

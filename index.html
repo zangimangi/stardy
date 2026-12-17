@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stardy">
-  <link rel="stylesheet" href="style.css?v=44">
+  <link rel="stylesheet" href="style.css?v=45">
 </head>
 <body>
   <div id="windowTarget" class="window-target" aria-hidden="true"></div>
@@ -60,6 +60,7 @@
       <aside class="timer-route" aria-label="累計距離と進行路">
         <div id="progressSummary" class="progress-summary"></div>
         <div id="progressRoute" class="progress-route" role="img" aria-label="星間航路。現在地と次の目標を表示"></div>
+        <button type="button" id="routeFullOpenBtn" class="btn small ghost route-full-btn" aria-haspopup="dialog">全体を見る</button>
       </aside>
       <div class="timer-main">
       <h2>ポモドーロタイマー</h2>
@@ -144,7 +145,7 @@
       <p class="note">タグを削除しても過去の記録は残ります（「削除済みタグ」と表示されます）。</p>
 
       <h3>背景テーマ</h3>
-      <p class="note">到達した天体の背景テーマが解放されます。</p>
+      <p class="note">到達した天体の背景テーマが解放されます。「自動」は現在地の天体の色調になります。</p>
       <div id="bgThemeList" class="bg-theme-list"></div>
 
       <h3>サウンド</h3>
@@ -178,6 +179,17 @@
     </div>
 
 
+
+    <!-- 全体航路ポップアップ -->
+    <div id="routeModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="routeModalTitle">
+      <div class="modal-card route-card">
+        <div class="modal-head">
+          <h2 id="routeModalTitle">全体航路</h2>
+          <button type="button" id="routeCloseBtn" class="modal-close" aria-label="閉じる">✕</button>
+        </div>
+        <div id="routeFull" class="progress-route route-full" role="img" aria-label="星間航路の全体。到達済み・現在地・次の目標を表示"></div>
+      </div>
+    </div>
 
     <!-- 終了して記録: タグ選択 -->
     <div id="tagModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tagModalTitle">
@@ -242,6 +254,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=44"></script>
+  <script src="app.js?v=45"></script>
 </body>
 </html>
