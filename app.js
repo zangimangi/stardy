@@ -537,7 +537,7 @@ function loadBgThemeImages() {
   if (bgThemeImagesRequested || window.BG_THEME_IMAGES) return;
   bgThemeImagesRequested = true;
   const script = document.createElement("script");
-  script.src = "bg-themes.js?v=35";
+  script.src = "bg-themes.js?v=36";
   script.onload = () => {
     applyBgTheme(); renderBgThemes();
   };
@@ -1563,6 +1563,31 @@ const statsCursor = (() => {
 let selectedDate = todayStr();
 
 let statsTagFilter = "all";
+
+// 月間グラフ縦軸: 最大値（分）に合わせて、きりのいい目盛り間隔と上限を選ぶ。
+// 例) 最大45分→0/15/30/45、最大180分→0/60/120/180、最大100分→0/25/50/75/100。
+// データなし（0分）の月は 0〜60分 を既定スケールにする。
+function niceMinuteScale(maxMin) {
+  if (!(maxMin > 0)) return { top: 60, ticks: [0, 15, 30, 45, 60] };
+  let best = null;
+  for (let k = -1; k <= 4; k += 1) {
+    for (const base of [1, 1.5, 2, 2.5, 3, 5, 6]) {
+    const step = base * Math.pow(10, k);
+    const intervals = Math.ceil(maxMin / step - 1e-9);
+    if (intervals < 2 || intervals > 5) continue;
+    const top = step * intervals;
+    // 上限の余りが少なく、区間数が3〜4に近いものを優先
+    const score = (top - maxMin) / maxMin + Math.abs(intervals - 4) * 0.08 - step / maxMin * 0.01;
+    if (!best || score < best.score) best = { step, intervals, top, score };
+    }
+  }
+  const ticks = [];
+  for (let i = 0; i <= best.intervals; i += 1) {
+    ticks.push(Math.round(best.step * i * 100) / 100);
+  }
+  return { top: best.top, ticks };
+}
+
 function renderStats() {
   const { year, month } = statsCursor;
   document.getElementById("monthTitle").textContent = `${year}年${month + 1}月`;
@@ -1593,25 +1618,39 @@ function renderStats() {
     const m = perDay.get(r.date);
     m.set(r.tagId, (m.get(r.tagId) || 0) + r.durationSec);
   }
-  const maxDaySec = Math.max(60, ...[...perDay.values()].map(
+  const maxDaySec = Math.max(0, ...[...perDay.values()].map(
     (m) => [...m.values()].reduce((a, b) => a + b, 0)));
 
-  // 月間グラフ（タグ色で積み上げ）
+  // 縦軸スケール: その月の最大値（分）から、きりのいい目盛り間隔と上限を決める
+  const yScale = niceMinuteScale(maxDaySec / 60);
+
+  // 縦軸ラベル（0〜上限。単位は最上段に「分」を付ける）
+  const yAxis = document.getElementById("graphYAxis");
+  yAxis.innerHTML = yScale.ticks.map((v, i) => {
+    const pct = (v / yScale.top) * 100;
+    const text = i === yScale.ticks.length - 1 ? `${fmtNum(v)}分` : fmtNum(v);
+    return `<span class="gy-label" style="bottom:${pct}%">${text}</span>`;
+  }).join("");
+
+  // 月間グラフ（タグ色で積み上げ）。目盛り線は棒の背面に敷く
   const graph = document.getElementById("monthGraph");
-  let graphHtml = "";
+  let graphHtml = `<div class="graph-grid" aria-hidden="true">` +
+    yScale.ticks.map((v) =>
+      `<span class="grid-line${v === 0 ? " base" : ""}" style="bottom:${(v / yScale.top) * 100}%"></span>`).join("") +
+    `</div>`;
   for (let d = 1; d <= daysInMonth; d += 1) {
     const dateStr = `${monthPrefix}${String(d).padStart(2, "0")}`;
     const tagMap = perDay.get(dateStr);
     const dayTotal = tagMap ? [...tagMap.values()].reduce((a, b) => a + b, 0) : 0;
-    const stackPct = dayTotal ? Math.max(2, (dayTotal / maxDaySec) * 100) : 0;
+    const stackPct = dayTotal ? (dayTotal / 60 / yScale.top) * 100 : 0;
     const segs = tagMap
       ? [...tagMap.entries()].map(([tagId, sec]) =>
           `<div class="graph-seg" style="height:${(sec / dayTotal) * 100}%;background:${esc(tagById(tagId).color)}"></div>`).join("")
       : "";
-    const label = (d - 1) % 5 === 0 ? d : ""; // 5日ごとの等間隔目盛り（1・6・11・…・31）
+    const label = d % 5 === 0 ? d : ""; // 下部数字は5日単位のみ（5・10・…・30）。31日や28日の末尾には出さない
     graphHtml += `<div class="graph-col ${label ? "tick" : ""} ${dateStr === selectedDate ? "selected" : ""}"
         data-date="${dateStr}" title="${month + 1}/${d} 合計${formatDuration(dayTotal)}" role="button" tabindex="0">
-        <div class="graph-stack" style="height:${stackPct}%">${segs}</div>
+        <div class="graph-stack${dayTotal ? " has-data" : ""}" style="height:${stackPct}%">${segs}</div>
         <div class="g-label">${label}</div>
       </div>`;
   }
@@ -1634,7 +1673,7 @@ function renderStats() {
       const dayTotal = tagMap ? [...tagMap.values()].reduce((a, b) => a + b, 0) : 0;
       tooltip.innerHTML = `<div class="tt-head">${month + 1}月${d}日（合計 ${formatDuration(dayTotal)}）</div>${rows}`;
       tooltip.classList.remove("hidden");
-      const wrap = graph.parentElement.getBoundingClientRect();
+      const wrap = tooltip.parentElement.getBoundingClientRect();
       const x = (e.touches ? e.touches[0].clientX : e.clientX) - wrap.left;
       const y = (e.touches ? e.touches[0].clientY : e.clientY) - wrap.top;
       tooltip.style.left = `${Math.max(0, Math.min(x + 12, wrap.width - 190))}px`;

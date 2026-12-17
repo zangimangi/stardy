@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stardy">
-  <link rel="stylesheet" href="style.css?v=35">
+  <link rel="stylesheet" href="style.css?v=36">
 </head>
 <body>
   <div id="windowTarget" class="window-target" aria-hidden="true"></div>
@@ -105,7 +105,10 @@
       <p id="tagCumulative" class="note"></p>
 
       <h3>日ごとの勉強時間（月間グラフ）</h3>
-      <div id="monthGraph" class="month-graph" aria-label="月間グラフ"></div>
+      <div class="graph-frame">
+        <div id="graphYAxis" class="graph-yaxis" aria-hidden="true"></div>
+        <div id="monthGraph" class="month-graph" aria-label="月間グラフ"></div>
+      </div>
       <div id="graphTooltip" class="graph-tooltip hidden"></div>
       <div id="tagLegend" class="tag-legend"></div>
 
@@ -242,6 +245,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=35"></script>
+  <script src="app.js?v=36"></script>
 </body>
 </html>

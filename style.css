@@ -2478,3 +2478,78 @@ input[type="checkbox"]:checked::after { left: 22px; }
   .player-card { width: 100%; }
   .topbar h1::after { letter-spacing: .16em; }
 }
+
+/* ============================================================
+   v36: 月間グラフ縦軸 + 横軸5日単位目盛り
+   プロット領域は高さ160px固定。棒・目盛り線・縦軸ラベルは
+   この領域に対して % で位置決めし、正確に対応させる。
+   ============================================================ */
+.graph-frame {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--inset);
+  padding: 12px 10px 6px 2px;
+}
+.graph-yaxis {
+  flex: 0 0 52px;
+  position: relative;
+  height: 160px;
+  margin-top: 2px;
+  border-right: 1px solid var(--border-strong);
+}
+.graph-yaxis .gy-label {
+  position: absolute;
+  right: 8px;
+  transform: translateY(50%);
+  font-family: var(--font-mono);
+  font-size: .68rem;
+  line-height: 1;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.graph-yaxis .gy-label::after {
+  content: "";
+  position: absolute;
+  right: -8px;
+  top: 50%;
+  width: 5px;
+  height: 1px;
+  background: var(--border-strong);
+}
+.month-graph {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 188px;
+  padding: 2px 2px 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  align-items: flex-start;
+}
+.month-graph::after { display: none; }
+.graph-grid {
+  position: absolute;
+  left: 2px; right: 2px; top: 2px;
+  height: 160px;
+  pointer-events: none;
+}
+.graph-grid .grid-line {
+  position: absolute;
+  left: 0; right: 0;
+  height: 0;
+  border-top: 1px solid rgba(58, 66, 72, .55);
+}
+.graph-grid .grid-line.base { border-top: 1px solid var(--border-strong); }
+.graph-col {
+  height: 160px;
+  z-index: 1;
+}
+.graph-col .g-label { bottom: -22px; }
+.graph-col.tick::before { bottom: -6px; height: 6px; background: var(--border-strong); }
+.graph-stack.has-data { min-height: 2px; }
+@media (max-width: 720px) {
+  .graph-yaxis { flex-basis: 46px; }
+  .graph-frame { padding-right: 6px; }
+}
