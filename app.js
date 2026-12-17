@@ -243,6 +243,7 @@ function solarPos(id) {
   const rad = (deg * Math.PI) / 180;
   return { x: 380 + rx * Math.cos(rad), y: 240 + rx * 0.40 * Math.sin(rad), rx };
 }
+let progressZoom = "in"; // "in"=現在地と次の目標のみ / "out"=太陽系全体
 function renderProgress() {
   const dist = distanceKm();
   const cur = currentPlace(dist);
@@ -322,7 +323,7 @@ function renderProgress() {
         (p.id === "saturn" ? `<path d="M ${(b.x - b.r * 1.85).toFixed(1)} ${b.y.toFixed(1)} A ${(b.r * 1.85).toFixed(1)} ${(b.r * 0.52).toFixed(1)} 0 0 0 ${(b.x + b.r * 1.85).toFixed(1)} ${b.y.toFixed(1)}" class="saturn-ring front"/>` : "") +
         (p.id === "sun" ? `<circle cx="${CX}" cy="${CY}" r="46" class="sun-corona"/><circle cx="${CX}" cy="${CY}" r="58" class="sun-corona outer"/>` : "");
     }
-    return `<g class="map-body ${done ? "reached" : "locked"} ${isCur ? "current" : ""} ${isNext ? "next" : ""}" data-body="${p.id}">
+    return `<g class="map-body ${done ? "reached" : "locked"} ${isCur ? "current" : ""} ${isNext ? "next" : ""} ${!isCur && !isNext ? "dim" : ""}" data-body="${p.id}">
       ${isCur ? `<circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${(b.r + 11).toFixed(1)}" class="map-current-ring"/>` : ""}
       ${isNext ? `<circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${(b.r + 10).toFixed(1)}" class="map-pulse"/><circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${(b.r + 16).toFixed(1)}" class="map-next-ring"/>` : ""}
       ${art}
@@ -338,12 +339,63 @@ function renderProgress() {
     </linearGradient>
     <radialGradient id="nebulaA" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="rgba(96,80,220,.34)"/><stop offset="100%" stop-color="rgba(96,80,220,0)"/></radialGradient>
     <radialGradient id="nebulaB" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="rgba(0,190,220,.22)"/><stop offset="100%" stop-color="rgba(0,190,220,0)"/></radialGradient>`;
-  document.getElementById("spaceMap").innerHTML =
-    `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>${defs}</defs>
-      <ellipse cx="150" cy="105" rx="230" ry="120" fill="url(#nebulaA)"/>
-      <ellipse cx="640" cy="400" rx="250" ry="130" fill="url(#nebulaB)"/>
-      ${stars}${orbits}${bodySvg}
-    </svg>`;
+  const zoomInBtn = document.getElementById("zoomInBtn");
+  const zoomOutBtn = document.getElementById("zoomOutBtn");
+  if (zoomInBtn && zoomOutBtn) {
+    zoomInBtn.classList.toggle("active", progressZoom === "in");
+    zoomOutBtn.classList.toggle("active", progressZoom === "out");
+    zoomInBtn.onclick = () => { progressZoom = "in"; renderProgress(); };
+    zoomOutBtn.onclick = () => { progressZoom = "out"; renderProgress(); };
+  }
+  if (progressZoom === "in") {
+    // ズームイン：現在地と次の目標のみを大きく表示し、残り距離と進捗を示す
+    const bigBody = (p, x, y, r, tag) => {
+      const art = p.id === "iss"
+        ? `<g transform="translate(${x} ${y}) scale(3.2)"><rect x="-13" y="-3.5" width="9" height="7" rx="1" class="iss-panel"/><rect x="4" y="-3.5" width="9" height="7" rx="1" class="iss-panel"/><rect x="-4.5" y="-2.2" width="9" height="4.4" rx="2" class="iss-body"/></g>`
+        : `${p.id === "saturn" ? `<ellipse cx="${x}" cy="${y}" rx="${r * 1.85}" ry="${r * 0.52}" class="saturn-ring back"/>` : ""}` +
+          `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#grad-${p.id})" class="map-orb"/>` +
+          `<ellipse cx="${x - r * 0.36}" cy="${y - r * 0.42}" rx="${r * 0.42}" ry="${r * 0.26}" class="body-highlight"/>` +
+          (p.id === "saturn" ? `<path d="M ${x - r * 1.85} ${y} A ${r * 1.85} ${r * 0.52} 0 0 0 ${x + r * 1.85} ${y}" class="saturn-ring front"/>` : "") +
+          (p.id === "sun" ? `<circle cx="${x}" cy="${y}" r="${r + 16}" class="sun-corona"/><circle cx="${x}" cy="${y}" r="${r + 30}" class="sun-corona outer"/>` : "");
+      return `<circle cx="${x}" cy="${y}" r="${r + 14}" class="${tag === "現在地" ? "map-current-ring" : "map-pulse"}"/>${art}
+        <text x="${x}" y="${y + r + 42}" class="zoom-name" text-anchor="middle">${esc(p.name)}</text>
+        <text x="${x}" y="${y + r + 66}" class="zoom-sub" text-anchor="middle">${tag}・${esc(p.desc)}</text>`;
+    };
+    let zoomSvg;
+    if (next) {
+      const span = Math.max(1, next.km - cur.km);
+      const frac = Math.min(1, Math.max(0, (dist - cur.km) / span));
+      const x1 = 170, x2 = 590, y = 205;
+      const rocketX = x1 + (x2 - x1) * frac;
+      zoomSvg = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>${defs}</defs>
+        <ellipse cx="150" cy="105" rx="230" ry="120" fill="url(#nebulaA)"/>
+        <ellipse cx="640" cy="400" rx="250" ry="130" fill="url(#nebulaB)"/>
+        ${stars}
+        <line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" class="zoom-route"/>
+        <line x1="${x1}" y1="${y}" x2="${rocketX.toFixed(1)}" y2="${y}" class="zoom-route-done"/>
+        ${bigBody(cur, x1, y, 62, "現在地")}
+        ${bigBody(next, x2, y, 62, "次の目標")}
+        <text x="${rocketX.toFixed(1)}" y="${y - 26}" class="zoom-rocket" text-anchor="middle">🚀</text>
+        <text x="${W / 2}" y="392" class="zoom-distance" text-anchor="middle">あと ${fmtKm(next.km - dist)}（勉強 ${fmtNum(next.km - dist)}分）</text>
+        <rect x="170" y="412" width="420" height="12" rx="6" class="zoom-bar-bg"/>
+        <rect x="170" y="412" width="${(420 * frac).toFixed(1)}" height="12" rx="6" class="zoom-bar-fill"/>
+        <text x="${W / 2}" y="450" class="zoom-sub" text-anchor="middle">${esc(cur.name)}から${esc(next.name)}まで ${fmtKm(span)} 中 ${fmtKm(Math.max(0, dist - cur.km))} 進行（${Math.floor(frac * 100)}%）</text>
+      </svg>`;
+    } else {
+      zoomSvg = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>${defs}</defs>${stars}
+        ${bigBody(cur, W / 2, 205, 72, "現在地")}
+        <text x="${W / 2}" y="392" class="zoom-distance" text-anchor="middle">全目的地到達！</text>
+      </svg>`;
+    }
+    document.getElementById("spaceMap").innerHTML = zoomSvg;
+  } else {
+    document.getElementById("spaceMap").innerHTML =
+      `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>${defs}</defs>
+        <ellipse cx="150" cy="105" rx="230" ry="120" fill="url(#nebulaA)"/>
+        <ellipse cx="640" cy="400" rx="250" ry="130" fill="url(#nebulaB)"/>
+        ${stars}${orbits}${bodySvg}
+      </svg>`;
+  }
   const mapEl = document.getElementById("spaceMap");
   if (mapEl.scrollWidth > mapEl.clientWidth) mapEl.scrollLeft = (mapEl.scrollWidth - mapEl.clientWidth) / 2;
   document.getElementById("progressPlanetList").innerHTML = placeListHtml(dist, cur, reached);

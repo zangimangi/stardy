@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stardy">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <main class="wrap">
@@ -125,6 +125,10 @@
     <section id="panel-progress" class="panel hidden" data-panel="progress">
       <h2>進捗 — 星間航路</h2>
       <div id="progressSummary" class="progress-summary"></div>
+      <div class="zoom-toggle" role="group" aria-label="太陽系ビジュアルのズーム切替">
+        <button type="button" id="zoomInBtn" class="zoom-btn active">🔍 ズームイン</button>
+        <button type="button" id="zoomOutBtn" class="zoom-btn">🌌 ズームアウト</button>
+      </div>
       <div id="spaceMap" class="space-map" role="img" aria-label="太陽系の図。現在地と次の目的地を表示"></div>
       <div class="space-legend">
         <span><i class="legend-dot reached"></i>到達済み</span>
@@ -215,6 +219,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

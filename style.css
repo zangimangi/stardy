@@ -777,3 +777,16 @@ body::after {
   .space-map { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .space-map svg { min-width: 620px; }
 }
+.zoom-toggle{display:flex;gap:8px;margin:10px 0}
+.zoom-btn{flex:1;padding:9px 12px;border:1px solid var(--border);border-radius:999px;background:rgba(16,24,58,.65);color:var(--muted);font:inherit;cursor:pointer;letter-spacing:.04em}
+.zoom-btn.active{color:#fff;border-color:var(--accent,#5ae6ff);box-shadow:0 0 14px rgba(90,230,255,.45),inset 0 0 12px rgba(90,230,255,.18);font-weight:700}
+.map-body.dim{opacity:.42}
+.map-body.current .map-label,.map-body.next .map-label{font-weight:800}
+.zoom-name{fill:#fff;font-size:30px;font-weight:800}
+.zoom-sub{fill:#aebadd;font-size:16px}
+.zoom-distance{fill:#fff;font-size:26px;font-weight:800}
+.zoom-route{stroke:rgba(140,175,255,.35);stroke-width:3;stroke-dasharray:8 8}
+.zoom-route-done{stroke:#ffd76a;stroke-width:4;stroke-linecap:round}
+.zoom-rocket{font-size:34px}
+.zoom-bar-bg{fill:rgba(120,150,255,.18)}
+.zoom-bar-fill{fill:#ffd76a}
