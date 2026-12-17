@@ -640,7 +640,7 @@ function showPlaceCelebration(place, count, bonusXp) {
     (bonusXp > 0 ? `<p class="note">到達ボーナス +${fmtXp(bonusXp)} XP</p>` : "");
   document.getElementById("celebrationModal").classList.remove("hidden");
 }
-/* 進捗タブ：縦型ルート表示。
+/* タイマー左端の進行路：縦型ルート表示。
    近い順に下から上へ並び、到達済み・現在地・次の目標だけを表示する。
    それより先の目標は到達するまで伏せ、目標に到達するたびに次の目標が上に現れる。
    星一覧リストは置かない。 */
@@ -1423,7 +1423,6 @@ function renderTimer() {
     `このセッションの集中 ${formatDuration(sessionFocusTotal())}` +
     (timer.cycles > 0 ? `（${timer.cycles}サイクル完了）` : "");
   document.getElementById("startPauseBtn").textContent = timer.running ? "一時停止" : (timer.started ? "再開" : "スタート");
-  if (typeof renderSysbar === "function") renderSysbar();
   document.getElementById("finishBtn").disabled = !timer.started;
   document.title = timer.running
     ? `${document.getElementById("timeLabel").textContent} ${timer.phase === "focus" ? "集中" : "休憩"} | Stardy`
@@ -1948,38 +1947,10 @@ document.querySelectorAll(".tabs button").forEach((btn) => {
       if (show) { panel.classList.remove("panel-enter"); void panel.offsetWidth; panel.classList.add("panel-enter"); }
     });
     if (btn.dataset.tab === "stats") renderStats();
-    if (btn.dataset.tab === "progress") renderProgress();
   });
 });
 
 
-/* ---------- ターミナル: システムステータスバー ---------- */
-function termNow() {
-  const d = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-}
-function timerStateWord() {
-  if (timer.running) return timer.phase === "focus" ? "ACTIVE/FOCUS" : "ACTIVE/BREAK";
-  return timer.started ? "PAUSED" : "STANDBY";
-}
-function renderSysbar() {
-  const clock = termNow();
-  const sc = document.getElementById("sysClock");
-  if (sc) sc.textContent = clock;
-  const net = document.getElementById("sysNet");
-  if (net) net.textContent = `NET: ${navigator.onLine ? "ONLINE" : "OFFLINE"}`;
-  const st = document.getElementById("sysState");
-  if (st) {
-    const word = timerStateWord();
-    if (st.textContent !== word) st.textContent = word;
-    st.classList.toggle("active", timer.running);
-  }
-}
-window.addEventListener("online", renderSysbar);
-window.addEventListener("offline", renderSysbar);
-setInterval(renderSysbar, 1000);
-renderSysbar();
 
 /* ---------- 初期化 ---------- */
 function renderAll() {

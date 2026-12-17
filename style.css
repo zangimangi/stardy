@@ -469,7 +469,7 @@ input[type="color"] {
 .planet-meta { color: var(--muted); font-size: .84rem; }
 .planet-status { margin-left: auto; font-weight: 700; font-size: .86rem; color: var(--glow); white-space: nowrap; }
 
-/* ---------- 進捗タブ：宇宙マップ ---------- */
+/* ---------- 進行路サマリー ---------- */
 .progress-summary { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .progress-stat {
   flex: 1 1 150px; background: var(--surface-2); border: 1px solid var(--border);
@@ -2075,7 +2075,6 @@ body::after {
 }
 #panel-timer::before    { content: "MAIN CONTROL · TMR-01"; }
 #panel-stats::before    { content: "DATA MONITOR · STA-02"; }
-#panel-progress::before { content: "TELEMETRY · NAV-03"; }
 #panel-settings::before { content: "SYSTEM CONFIG · CFG-04"; }
 .panel h2, .panel h3, .modal-head h2 {
   display: block; width: fit-content;
@@ -2858,7 +2857,6 @@ body::after {
 }
 .wrap::after { display: none; }
 .topbar { grid-column: 1 / -1; margin-bottom: 0; }
-.sysbar { grid-column: 1 / -1; }
 .tabs { grid-column: 1; grid-row: 3; position: sticky; top: 44px; }
 .panel { grid-column: 2; grid-row: 3; min-width: 0; }
 
@@ -2892,18 +2890,6 @@ body::after {
 .xp-fill { background: var(--ok); }
 .player-card .xp-label { color: var(--muted); letter-spacing: .1em; }
 
-/* ---- システムステータスバー（実時刻・実状態） ---- */
-.sysbar {
-  display: flex; flex-wrap: wrap; gap: 6px 22px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  padding: 7px 14px;
-  font-size: .72rem; letter-spacing: .18em; color: var(--muted);
-}
-.sysbar b { color: var(--text); font-weight: 600; }
-.sysbar b.active { color: var(--ok); }
-.sysbar-clock { margin-left: auto; color: var(--text); font-variant-numeric: tabular-nums; }
 
 /* ---- 左ナビ: モジュール一覧 ---- */
 .tabs {
@@ -2937,7 +2923,6 @@ body::after {
 }
 .tabs button[data-tab="timer"]::after { content: "TMR-01"; }
 .tabs button[data-tab="stats"]::after { content: "STA-02"; }
-.tabs button[data-tab="progress"]::after { content: "NAV-03"; }
 .tabs button[data-tab="settings"]::after { content: "CFG-04"; }
 .tabs button:hover:not(.active) { background: var(--panel-2); color: var(--text); }
 .tabs button:active { transform: translateY(1px); box-shadow: none; }
@@ -2964,7 +2949,6 @@ body::after {
 }
 #panel-timer::before    { content: "PANEL TMR-01 · MAIN CONTROL"; }
 #panel-stats::before    { content: "PANEL STA-02 · DATA MONITOR"; }
-#panel-progress::before { content: "PANEL NAV-03 · TELEMETRY"; }
 #panel-settings::before { content: "PANEL CFG-04 · SYSTEM CONFIG"; }
 .panel h2, .panel h3, .modal-head h2 {
   font-family: var(--font-mono);
@@ -3303,7 +3287,7 @@ input[type="checkbox"]:checked { background: #16241b; box-shadow: inset 3px 0 0 
     padding: 42px 12px calc(36px + env(safe-area-inset-bottom));
     row-gap: 10px;
   }
-  .topbar, .sysbar, .tabs, .panel,   .tabs {
+  .tabs {
     position: static;
     flex-direction: row; gap: 4px; padding: 4px;
   }
@@ -3321,7 +3305,6 @@ input[type="checkbox"]:checked { background: #16241b; box-shadow: inset 3px 0 0 
   .topbar h1 { font-size: 1.3rem; padding-left: 0; }
   .topbar h1::after { letter-spacing: .16em; }
   .player-card { width: 100%; min-width: 0; }
-  .sysbar { gap: 4px 14px; font-size: .66rem; letter-spacing: .12em; }
   .month-summary { grid-template-columns: repeat(2, 1fr); }
   .skill-perf-val { font-size: 1.2rem; }
   .git-column-head { font-size: .72rem; letter-spacing: .04em; }
@@ -3432,3 +3415,83 @@ body::before {
 
 /* 次レベルで増える数値の強調 */
 .skill-next-value { color: var(--ok); font-weight: 800; font-size: 1.08em; }
+
+/* ============================================================
+   v43: ステータスバー削除／進捗タブ削除（進行路はタイマー左端へ）
+   ／タブを上部横並びへ戻す
+   ============================================================ */
+/* ---- レイアウト: 1カラム（ヘッダー→上タブ→パネル） ---- */
+.wrap {
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 0;
+}
+.topbar, .tabs, .panel { grid-column: 1; grid-row: auto; }
+.tabs { position: static; }
+
+/* ---- 上タブ（横並び） ---- */
+.tabs {
+  flex-direction: row; gap: 4px; padding: 4px;
+}
+.tabs::before { display: none; }
+.tabs button {
+  flex: 1; justify-content: center; gap: 7px;
+  padding: 10px 6px; text-align: center;
+  border: 1px solid var(--border); background: var(--panel-2);
+}
+.tabs button::before, .tabs button::after { display: none; }
+.tabs button.active { box-shadow: inset 0 -3px 0 var(--ok); }
+
+/* ---- タイマー: 左端に累計距離＋進行路、右にタイマー本体 ---- */
+.timer-panel {
+  display: grid;
+  grid-template-columns: 292px minmax(0, 1fr);
+  column-gap: 20px;
+  align-items: start;
+}
+.timer-route {
+  min-width: 0;
+  border-right: 1px solid var(--border);
+  padding-right: 18px;
+}
+.timer-main { min-width: 0; }
+.timer-route .progress-summary {
+  display: grid; gap: 8px; margin-bottom: 12px;
+}
+.timer-route .progress-stat { flex: none; }
+.timer-route .progress-num { font-size: 1.05rem; overflow-wrap: anywhere; }
+.timer-route .progress-route { padding: 12px 6px 4px; }
+.timer-route .route-row { gap: 10px; padding: 0 4px; }
+.timer-route .route-node { width: 56px; }
+.timer-route .route-orb { width: 28px; height: 28px; }
+.timer-route .route-orb.big { width: 40px; height: 40px; }
+.timer-route .route-orb.iss { width: 46px; height: 24px; }
+.timer-route .route-orb.iss.big { width: 56px; height: 29px; }
+.timer-route .route-line,
+.timer-route .route-line-fill,
+.timer-route .route-fade { left: 32px; }
+.timer-route .route-ship { left: 33px; }
+.timer-route .route-pulse,
+.timer-route .route-row.current .route-node::after { width: 56px; height: 56px; }
+.timer-route .route-info { padding: 6px 9px; }
+.timer-route .route-name { font-size: .95rem; letter-spacing: .14em; gap: 7px; }
+.timer-route .route-status { font-size: .66rem; padding: 1px 6px; }
+.timer-route .route-desc { font-size: .76rem; }
+.timer-route .route-meta { font-size: .78rem; line-height: 1.35; }
+.timer-route .route-progress-text { font-size: .7rem; line-height: 1.35; }
+
+/* ---- モバイル: タイマー本体を先に、進行路は下に縦積み ---- */
+@media (max-width: 820px) {
+  .timer-panel { grid-template-columns: minmax(0, 1fr); row-gap: 16px; }
+  .timer-main { order: 1; }
+  .timer-route {
+    order: 2;
+    border-right: none; border-top: 1px solid var(--border);
+    padding-right: 0; padding-top: 14px;
+  }
+  .timer-route .progress-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .timer-route .progress-num { font-size: .92rem; }
+  .timer-route .progress-cap { font-size: .72rem; }
+}
+@media (max-width: 480px) {
+  .timer-route .progress-summary { grid-template-columns: minmax(0, 1fr); }
+}

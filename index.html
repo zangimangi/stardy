@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stardy">
-  <link rel="stylesheet" href="style.css?v=42">
+  <link rel="stylesheet" href="style.css?v=43">
 </head>
 <body>
   <div id="windowTarget" class="window-target" aria-hidden="true"></div>
@@ -34,12 +34,6 @@
       </button>
     </header>
 
-    <div class="sysbar" aria-label="システム状態">
-      <span>SYSTEM STATUS: <b id="sysState">STANDBY</b></span>
-      <span>DATA: LOCAL</span>
-      <span id="sysNet">NET: --</span>
-      <span id="sysClock" class="sysbar-clock">--:--:--</span>
-    </div>
 
     <nav class="tabs" aria-label="メニュー">
       <button type="button" data-tab="timer" class="active">
@@ -49,10 +43,6 @@
       <button type="button" data-tab="stats">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
         統計
-      </button>
-      <button type="button" data-tab="progress">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="19" r="2.4"/><circle cx="19" cy="5" r="2.4"/><path d="M7 17.5C11 15 9 10 13 8.5c1.2-.5 2.4-.7 3.6-.6" stroke-dasharray="2.5 2.5"/></svg>
-        進捗
       </button>
       <button type="button" data-tab="settings">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v5M12 18.2v5M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
@@ -67,6 +57,11 @@
         <span>デイリー</span>
         <span id="dailyCount" class="daily-count">0/3</span>
       </button>
+      <aside class="timer-route" aria-label="累計距離と進行路">
+        <div id="progressSummary" class="progress-summary"></div>
+        <div id="progressRoute" class="progress-route" role="img" aria-label="星間航路。現在地と次の目標を表示"></div>
+      </aside>
+      <div class="timer-main">
       <h2>ポモドーロタイマー</h2>
 
       <div class="timer-settings">
@@ -94,6 +89,7 @@
         <button type="button" id="startPauseBtn" class="btn primary">スタート</button>
         <button type="button" id="finishBtn" class="btn go" disabled>終了して記録</button>
         <button type="button" id="resetBtn" class="btn ghost">リセット</button>
+      </div>
       </div>
     </section>
 
@@ -133,12 +129,6 @@
 
     </section>
 
-    <!-- 進捗（縦型ルート） -->
-    <section id="panel-progress" class="panel hidden" data-panel="progress">
-      <h2>進捗 — 星間航路</h2>
-      <div id="progressSummary" class="progress-summary"></div>
-      <div id="progressRoute" class="progress-route" role="img" aria-label="星間航路。現在地と次の目標を表示"></div>
-    </section>
 
     <!-- 設定 -->
     <section id="panel-settings" class="panel hidden" data-panel="settings">
@@ -252,6 +242,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=42"></script>
+  <script src="app.js?v=43"></script>
 </body>
 </html>
