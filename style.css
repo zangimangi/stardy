@@ -1780,3 +1780,32 @@ body::after {
   border: 1px solid #969fb0; color: #eef2f8;
   box-shadow: inset 0 1px 0 rgba(240,244,250,.4), 0 10px 24px rgba(0,0,0,.6);
 }
+
+/* 窓の外だけが動く: 天体画像のドリフト＋星のパララックス（窓枠・コンソールは固定） */
+body::before {
+  animation: themeDrift 48s ease-in-out infinite alternate;
+}
+@keyframes themeDrift {
+  from { transform: scale(1.08) translate(1.1%, 0.7%); }
+  to   { transform: scale(1.17) translate(-1.3%, -1.0%); }
+}
+html::before {
+  content: ""; position: fixed; inset: -60px; z-index: 0; pointer-events: none;
+  background-image:
+    radial-gradient(1.6px 1.6px at 22px 34px, rgba(255,255,255,.95), transparent 60%),
+    radial-gradient(1.2px 1.2px at 130px 90px, rgba(200,225,255,.85), transparent 60%),
+    radial-gradient(1px 1px at 210px 40px, rgba(255,255,255,.7), transparent 60%),
+    radial-gradient(1.4px 1.4px at 70px 170px, rgba(255,240,210,.8), transparent 60%),
+    radial-gradient(1px 1px at 260px 200px, rgba(255,255,255,.65), transparent 60%);
+  background-size: 300px 240px;
+  animation: starParallax 36s linear infinite;
+  opacity: .8;
+}
+@keyframes starParallax {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-150px, 60px, 0); }
+}
+.wrap { position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce) {
+  body::before, html::before { animation: none; }
+}
