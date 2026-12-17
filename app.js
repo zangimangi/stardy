@@ -24,8 +24,9 @@ function defaultState() {
       xp: 0,
       xpScheme: 2, // 2 = 60XPで1レベル固定
       skills: {}, // {skillId: rank}
-      skillTreeVersion: 2, // 2 = 回路型スキルツリー（3枝・48ノード）
+      skillTreeVersion: 3, // 3 = 回路型・基礎スキル最大Lv.5／ユニーク最大Lv.1
       skillRefundNotice: false, // 旧ツリーのSP返還を知らせる表示
+      skillNotice: "", // スキルツリー移行のお知らせ文
       maxLevel: 1, // 到達した最高レベル（称号・SP総数の基準）
       maxDistanceKm: null, // 到達判定済みの最大距離(km)。初回/移行時は現在値で初期化しお祝いは出さない
     },
@@ -79,16 +80,26 @@ function loadState() {
     // スキルツリー刷新の移行: 旧ツリー（航行/集中/継続・ユニーク18ノード）で使ったSPは
     // 全額返還して未振り分けに戻す。レベル・XP・記録・タグは保持する。
     // 距離も新倍率で計算し直すため、到達判定済み最大距離は現在値で初期化し直す。
-    if (!parsed.game || parsed.game.skillTreeVersion !== 2) {
-      if (Object.keys(result.game.skills).length > 0) {
+    if (!parsed.game || parsed.game.skillTreeVersion !== 3) {
+      if (parsed.game && parsed.game.skillTreeVersion === 2) {
+        // 回路型v2からの移行: 取得済みはレベルに変換する（基礎=Lv.1〜、ユニーク=Lv.1で完了）。
+        // 基礎スピード5ノードは1スキル「基礎スピード」Lv.1〜5（×1.01〜×1.05）に統合。
+        const stage = Math.max(0, ...[1, 2, 3, 4, 5].filter((i) => (Number(result.game.skills[`base-speed-${i}`]) || 0) > 0));
+        for (let i = 1; i <= 5; i += 1) delete result.game.skills[`base-speed-${i}`];
+        if (stage > 0) result.game.skills["base-speed"] = Math.min(5, stage);
+        if (Object.keys(result.game.skills).length > 0) {
+          result.game.skillNotice = "基礎スキルは最大Lv.5（Lv.5まで上げると次のスキルへ進めます）、ユニークスキルは最大Lv.1になりました。取得済みスキルはレベルに変換されています。";
+        }
+      } else if (Object.keys(result.game.skills).length > 0) {
         result.game.skills = {};
         result.game.skillRefundNotice = true;
         result.game.maxDistanceKm = null;
       }
-      result.game.skillTreeVersion = 2;
+      result.game.skillTreeVersion = 3;
       migrationApplied = true;
     }
     result.game.skillRefundNotice = !!result.game.skillRefundNotice;
+    result.game.skillNotice = typeof result.game.skillNotice === "string" ? result.game.skillNotice : "";
     // 注意: デフォルト値とマージ済みのため、旧データ判定は元のJSON側の値で行う
     if (!parsed.game || parsed.game.xpScheme !== 2) {
       const oldXp = Math.max(0, Number(result.game.xp) || 0);
@@ -186,7 +197,7 @@ const ALL_CLEAR_BONUS_XP = 20;
 /* ---------- スキルツリー（回路型・3枝48ノード） ----------
    レベルアップごとにSPを1獲得。中央コアから3本の回路が放射状に広がる。
    目的は星への到達ではなく、勉強時間を伸ばし繰り返すこと。
-   上がり幅は控えめ〜中程度に抑え、距離倍率は全取得でも実効×1.21程度、
+   上がり幅は控えめ〜中程度に抑え、距離倍率は全取得でも実効×1.23程度、
    XP倍率は連続ボーナス込みでも×2.5で頭打ちにする。
    効果は skillEffects() に集約し、XP付与・距離計算・デイリー数に実際に反映する。 */
 const SKILL_BRANCHES = [
@@ -194,68 +205,75 @@ const SKILL_BRANCHES = [
   { id: "session", name: "セッションブースト", icon: "repeat", color: "#b7a8ff", desc: "繰り返し記録するほど効く" },
   { id: "continuity", name: "連続時間ブースト", icon: "flame", color: "#2fe6a8", desc: "長く・続けて勉強するほど効く" },
 ];
-/* slot: s1〜s10=本線、a1/a2・b1/b2・c1/c2=支線。座標は skillNodePos() で決める */
+/* slot: s1〜s10=本線、a1/a2・b1/b2・c1/c2=支線。座標は skillNodePos() で決める。
+   基礎スキルは最大Lv.5で、Lv.5まで上げ切らないと次のスキルへ進めない。
+   ユニークスキルは最大Lv.1（1回取得で完了し、次へ進める）。
+   cost は1レベルごとのSPコスト。 */
 function skillNode(id, branch, slot, name, icon, cost, requires, desc, unique) {
   return { id, branch, slot, name, icon, cost, requires: requires.map((r) => ({ id: r, rank: 1 })),
-    desc, unique: !!unique, maxRank: 1 };
+    desc, unique: !!unique, maxRank: unique ? 1 : 5 };
 }
 const SKILLS = [
   /* ===== 基礎性能上昇（上がり幅は控えめ） =====
-     入口は基礎スピード ×1.01 → ×1.02 → … → ×1.05 の5段階（乗算で積み上がらない） */
-  skillNode("base-speed-1", "base", "s1", "基礎スピード I", "gauge", 1, [], "基礎スピードが ×1.01 になる（1時間で60.6km）"),
-  skillNode("base-speed-2", "base", "s2", "基礎スピード II", "gauge", 1, ["base-speed-1"], "基礎スピードが ×1.02 になる（1時間で61.2km）"),
-  skillNode("base-speed-3", "base", "s3", "基礎スピード III", "gauge", 1, ["base-speed-2"], "基礎スピードが ×1.03 になる（1時間で61.8km）"),
-  skillNode("base-speed-4", "base", "s4", "基礎スピード IV", "gauge", 1, ["base-speed-3"], "基礎スピードが ×1.04 になる（1時間で62.4km）"),
-  skillNode("base-speed-5", "base", "s5", "基礎スピード V", "gauge", 1, ["base-speed-4"], "基礎スピードが ×1.05 になる（1時間で63km）"),
-  skillNode("base-xp-1", "base", "s6", "基礎回路の整流", "circuit", 1, ["base-speed-5"], "基礎XP +1%（集中・デイリー共通）"),
-  skillNode("base-speed-plus-1", "base", "s7", "推進コイル微調整", "coil", 2, ["base-xp-1"], "基礎スピード +0.01（×1.06〜）"),
-  skillNode("base-daily-plus", "base", "s8", "デイリー拡張端子", "list", 2, ["base-speed-plus-1"], "ユニーク：デイリーが1日3つ→4つに増える", true),
-  skillNode("base-speed-plus-2", "base", "s9", "推進コイル増幅", "coil", 2, ["base-daily-plus"], "基礎スピード +0.02"),
-  skillNode("base-speed-final", "base", "s10", "基礎性能・完全回路", "core", 3, ["base-speed-plus-2"], "ユニーク：基礎スピード +0.04（基礎系の到達点）", true),
-  skillNode("base-side-xp-1", "base", "a1", "補助電源", "bolt", 1, ["base-speed-2"], "基礎XP +1%"),
+     入口の「基礎スピード」は1スキルをLv.1〜5で ×1.01 → ×1.02 → … → ×1.05 と段階上昇 */
+  skillNode("base-speed", "base", "s1", "基礎スピード", "gauge", 1, [], "基礎スピードがレベルごとに ×1.01／×1.02／×1.03／×1.04／×1.05 になる"),
+  skillNode("base-xp-1", "base", "s2", "基礎回路の整流", "circuit", 1, ["base-speed"], "基礎XP +0.2% / Lv（最大+1%）"),
+  skillNode("base-speed-plus-1", "base", "s3", "推進コイル微調整", "coil", 1, ["base-xp-1"], "基礎スピード +0.002 / Lv（最大+0.01）"),
+  skillNode("base-daily-plus", "base", "s4", "デイリー拡張端子", "list", 2, ["base-speed-plus-1"], "ユニーク：デイリーが1日3つ→4つに増える", true),
+  skillNode("base-speed-plus-2", "base", "s5", "推進コイル増幅", "coil", 1, ["base-daily-plus"], "基礎スピード +0.004 / Lv（最大+0.02）"),
+  skillNode("base-side-xp-3", "base", "s6", "高効率変換器", "chip", 1, ["base-speed-plus-2"], "基礎XP +0.4% / Lv（最大+2%）"),
+  skillNode("base-side-speed", "base", "s7", "予備スラスター", "ship", 1, ["base-side-xp-3"], "基礎スピード +0.002 / Lv（最大+0.01）"),
+  skillNode("base-unique-xp", "base", "s8", "経験値増幅コア", "spark", 2, ["base-side-speed"], "ユニーク：すべてのXP +3%", true),
+  skillNode("base-speed-final", "base", "s9", "最終推進コイル", "core", 1, ["base-unique-xp"], "基礎スピード +0.008 / Lv（最大+0.04）"),
+  skillNode("base-complete", "base", "s10", "基礎性能・完全回路", "core", 3, ["base-speed-final"], "ユニーク：基礎スピード +0.01（基礎系の到達点、最大×1.15）", true),
+  skillNode("base-side-xp-1", "base", "a1", "補助電源", "bolt", 1, ["base-speed"], "基礎XP +0.2% / Lv（最大+1%）"),
   skillNode("base-arrival", "base", "a2", "到達信号増幅器", "flag", 2, ["base-side-xp-1"], "ユニーク：目的地に到達するたび +10 XP", true),
-  skillNode("base-side-xp-2", "base", "b1", "電圧安定化", "wave", 1, ["base-speed-5"], "基礎XP +1%"),
-  skillNode("base-side-speed", "base", "b2", "予備スラスター", "ship", 2, ["base-side-xp-2"], "ユニーク：基礎スピード +0.01", true),
-  skillNode("base-side-xp-3", "base", "c1", "高効率変換器", "chip", 2, ["base-daily-plus"], "基礎XP +2%"),
-  skillNode("base-unique-xp", "base", "c2", "経験値増幅コア", "spark", 3, ["base-side-xp-3"], "ユニーク：すべてのXP +3%", true),
+  skillNode("base-side-xp-2", "base", "b1", "電圧安定化", "wave", 1, ["base-daily-plus"], "基礎XP +0.2% / Lv（最大+1%）"),
+  skillNode("base-xp-resonance", "base", "b2", "基礎XP共鳴", "spark", 2, ["base-side-xp-2"], "ユニーク：基礎XP +2%", true),
+  skillNode("base-aux-speed", "base", "c1", "補助推進回路", "satellite", 1, ["base-unique-xp"], "基礎スピード +0.002 / Lv（最大+0.01）"),
+  skillNode("base-unique-xp-2", "base", "c2", "経験値増幅コアII", "spark", 3, ["base-aux-speed"], "ユニーク：すべてのXP +3%", true),
 
   /* ===== セッションブースト（上がり幅は中程度） ===== */
-  skillNode("ses-repeat-1", "session", "s1", "リピート回路 I", "repeat", 1, [], "その日の2回目以降のセッションは集中XP +3%"),
-  skillNode("ses-cycle-1", "session", "s2", "サイクル同期 I", "timer", 1, ["ses-repeat-1"], "完了サイクルごとに集中XP +1%（上限+5%）"),
-  skillNode("ses-flat-1", "session", "s3", "記録ボーナス端子", "chip", 1, ["ses-cycle-1"], "セッションを記録するたび基礎XP +1"),
-  skillNode("ses-daily-xp", "session", "s4", "デイリー信号増幅", "flag", 1, ["ses-flat-1"], "ユニーク：デイリーXP +5%", true),
-  skillNode("ses-repeat-2", "session", "s5", "リピート回路 II", "repeat", 1, ["ses-daily-xp"], "2回目以降のセッションの集中XP さらに +3%（合計+6%）"),
-  skillNode("ses-cycle-2", "session", "s6", "サイクル同期 II", "timer", 2, ["ses-repeat-2"], "完了サイクルごとの集中XP さらに +1%（合計+2%/サイクル、上限+10%）"),
-  skillNode("ses-repeat-dist", "session", "s7", "反復推進", "ship", 2, ["ses-cycle-2"], "2回目以降のセッションは、その集中分の距離 +2%"),
+  skillNode("ses-repeat-1", "session", "s1", "リピート回路 I", "repeat", 1, [], "その日の2回目以降のセッションは集中XP +0.6% / Lv（最大+3%）"),
+  skillNode("ses-cycle-1", "session", "s2", "サイクル同期 I", "timer", 1, ["ses-repeat-1"], "完了サイクルごとに集中XP +0.2% / Lv（最大+1%/サイクル、上限+5%）"),
+  skillNode("ses-flat-1", "session", "s3", "記録ボーナス端子", "chip", 1, ["ses-cycle-1"], "セッション記録時の基礎XP +0.2 / Lv（最大+1）"),
+  skillNode("ses-daily-xp", "session", "s4", "デイリー信号増幅", "flag", 2, ["ses-flat-1"], "ユニーク：デイリーXP +5%", true),
+  skillNode("ses-repeat-2", "session", "s5", "リピート回路 II", "repeat", 1, ["ses-daily-xp"], "2回目以降のセッションの集中XP さらに +0.6% / Lv（合計最大+6%）"),
+  skillNode("ses-cycle-2", "session", "s6", "サイクル同期 II", "timer", 1, ["ses-repeat-2"], "完了サイクルごとの集中XP さらに +0.2% / Lv（合計最大+2%/サイクル、上限+10%）"),
+  skillNode("ses-repeat-dist", "session", "s7", "反復推進", "ship", 1, ["ses-cycle-2"], "2回目以降のセッションは、その集中分の距離 +0.4% / Lv（最大+2%）"),
   skillNode("ses-third", "session", "s8", "トリプルセッション", "layers", 2, ["ses-repeat-dist"], "ユニーク：その日の3回目以降のセッションは集中XP +5%", true),
-  skillNode("ses-repeat-3", "session", "s9", "リピート回路 III", "repeat", 2, ["ses-third"], "2回目以降のセッションの集中XP さらに +4%（合計+10%）"),
+  skillNode("ses-repeat-3", "session", "s9", "リピート回路 III", "repeat", 1, ["ses-third"], "2回目以降のセッションの集中XP さらに +0.8% / Lv（合計最大+10%）"),
   skillNode("ses-final", "session", "s10", "無限反復エンジン", "infinity", 3, ["ses-repeat-3"], "ユニーク：2回目以降は集中XP さらに+5%（合計+15%）、距離もさらに+3%（合計+5%）", true),
-  skillNode("ses-first", "session", "a1", "起動ブースト", "bolt", 1, ["ses-cycle-1"], "その日最初のセッションは集中XP +3%"),
+  skillNode("ses-first", "session", "a1", "起動ブースト", "bolt", 1, ["ses-cycle-1"], "その日最初のセッションは集中XP +0.6% / Lv（最大+3%）"),
   skillNode("ses-tags", "session", "a2", "タグ共鳴", "tag", 2, ["ses-first"], "ユニーク：その日に2種類以上のタグで勉強するとXP +5%", true),
-  skillNode("ses-cycle-dist", "session", "b1", "サイクル推進", "spiral", 1, ["ses-repeat-2"], "完了サイクルごとに、そのセッションの距離 +1%（上限+3%）"),
+  skillNode("ses-cycle-dist", "session", "b1", "サイクル推進", "spiral", 1, ["ses-repeat-2"], "完了サイクルごとに、そのセッションの距離 +0.2% / Lv（最大+1%/サイクル、上限+3%）"),
   skillNode("ses-weekend", "session", "b2", "週末航行モード", "ufo", 2, ["ses-cycle-dist"], "ユニーク：土日のXP +5%", true),
-  skillNode("ses-flat-2", "session", "c1", "記録ボーナス増設", "chip", 2, ["ses-third"], "セッション記録時の基礎XP さらに +1（合計+2）"),
+  skillNode("ses-flat-2", "session", "c1", "記録ボーナス増設", "chip", 1, ["ses-third"], "セッション記録時の基礎XP さらに +0.2 / Lv（合計最大+2）"),
   skillNode("ses-daily-plus", "session", "c2", "デイリー二重拡張", "list", 3, ["ses-flat-2"], "ユニーク：デイリーがさらに1つ増える（最大5つ）", true),
 
   /* ===== 連続時間ブースト（上がり幅は中程度） ===== */
-  skillNode("con-streak-1", "continuity", "s1", "継続回路 I", "flame", 1, [], "連続ボーナス倍率 +0.01"),
-  skillNode("con-long-25", "continuity", "s2", "25分集中ブースト", "hourglass", 1, ["con-streak-1"], "25分以上のセッションは集中XP +3%"),
-  skillNode("con-streak-2", "continuity", "s3", "継続回路 II", "flame", 1, ["con-long-25"], "連続ボーナス倍率 さらに +0.01（合計+0.02）"),
-  skillNode("con-streak-cap", "continuity", "s4", "上限拡張端子", "chart", 1, ["con-streak-2"], "ユニーク：連続ボーナス倍率の上限 ×2.00→×2.05", true),
-  skillNode("con-long-50", "continuity", "s5", "50分集中ブースト", "hourglass", 1, ["con-streak-cap"], "50分以上のセッションは集中XP さらに +5%"),
-  skillNode("con-streak-dist", "continuity", "s6", "継続推進", "ship", 2, ["con-long-50"], "3日以上連続している日の勉強は距離 +2%"),
-  skillNode("con-long-90", "continuity", "s7", "90分集中ブースト", "scope", 2, ["con-streak-dist"], "90分以上のセッションは集中XP さらに +7%"),
+  skillNode("con-streak-1", "continuity", "s1", "継続回路 I", "flame", 1, [], "連続ボーナス倍率 +0.002 / Lv（最大+0.01）"),
+  skillNode("con-long-25", "continuity", "s2", "25分集中ブースト", "hourglass", 1, ["con-streak-1"], "25分以上のセッションは集中XP +0.6% / Lv（最大+3%）"),
+  skillNode("con-streak-2", "continuity", "s3", "継続回路 II", "flame", 1, ["con-long-25"], "連続ボーナス倍率 さらに +0.002 / Lv（合計最大+0.02）"),
+  skillNode("con-streak-cap", "continuity", "s4", "上限拡張端子", "chart", 2, ["con-streak-2"], "ユニーク：連続ボーナス倍率の上限 ×2.00→×2.05", true),
+  skillNode("con-long-50", "continuity", "s5", "50分集中ブースト", "hourglass", 1, ["con-streak-cap"], "50分以上のセッションは集中XP さらに +1% / Lv（最大+5%）"),
+  skillNode("con-streak-dist", "continuity", "s6", "継続推進", "ship", 1, ["con-long-50"], "3日以上連続している日の勉強は距離 +0.4% / Lv（最大+2%）"),
+  skillNode("con-long-90", "continuity", "s7", "90分集中ブースト", "scope", 1, ["con-streak-dist"], "90分以上のセッションは集中XP さらに +1.4% / Lv（最大+7%）"),
   skillNode("con-unique-xp", "continuity", "s8", "経験値共鳴コア", "spark", 2, ["con-long-90"], "ユニーク：すべてのXP +3%", true),
-  skillNode("con-streak-3", "continuity", "s9", "継続回路 III", "flame", 2, ["con-unique-xp"], "連続ボーナス倍率 さらに +0.02（合計+0.04）"),
+  skillNode("con-streak-3", "continuity", "s9", "継続回路 III", "flame", 1, ["con-unique-xp"], "連続ボーナス倍率 さらに +0.004 / Lv（合計最大+0.04）"),
   skillNode("con-final", "continuity", "s10", "不滅の航跡回路", "infinity", 3, ["con-streak-3"], "ユニーク：連続ボーナスの上乗せ分が1.1倍になる", true),
-  skillNode("con-dawn", "continuity", "a1", "暁と黄昏", "horizon", 1, ["con-long-25"], "朝9時前・夜21時以降のXP +5%"),
+  skillNode("con-dawn", "continuity", "a1", "暁と黄昏", "horizon", 1, ["con-long-25"], "朝9時前・夜21時以降のXP +1% / Lv（最大+5%）"),
   skillNode("con-daily-xp", "continuity", "a2", "デイリー継続増幅", "flag", 2, ["con-dawn"], "ユニーク：デイリーXP +5%", true),
-  skillNode("con-side-streak", "continuity", "b1", "補助継続回路", "circuit", 1, ["con-long-50"], "連続ボーナス倍率 さらに +0.01（合計+0.05）"),
+  skillNode("con-side-streak", "continuity", "b1", "補助継続回路", "circuit", 1, ["con-long-50"], "連続ボーナス倍率 さらに +0.002 / Lv（合計最大+0.05）"),
   skillNode("con-arrival", "continuity", "b2", "到達記念回路", "planet", 2, ["con-side-streak"], "ユニーク：目的地に到達するたび +10 XP", true),
-  skillNode("con-long-25-plus", "continuity", "c1", "集中持続コンデンサ", "coil", 2, ["con-unique-xp"], "25分以上のセッションの集中XP さらに +2%（合計+5%）"),
+  skillNode("con-long-25-plus", "continuity", "c1", "集中持続コンデンサ", "coil", 1, ["con-unique-xp"], "25分以上のセッションの集中XP さらに +0.4% / Lv（合計最大+5%）"),
   skillNode("con-weekly", "continuity", "c2", "週間継続ボーナス", "calendar", 3, ["con-long-25-plus"], "ユニーク：7日以上連続している間はXP +5%", true),
 ];
 const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
+// 前提条件: 基礎スキルはLv.5まで上げ切らないと次へ進めない。ユニークはLv.1で完了。
+for (const skill of SKILLS) {
+  for (const req of skill.requires) req.rank = SKILL_BY_ID[req.id].maxRank;
+}
 
 /* 自作のシンプルなHUD風SVGアイコン（絵文字は使わない） */
 const SKILL_ICON_PATHS = {
@@ -359,53 +377,53 @@ function totalSp() {
 }
 function availableSp() { return Math.max(0, totalSp() - spentSp()); }
 function skillEffects() {
-  const has = (id) => (skillRank(id) > 0 ? 1 : 0);
-  // 基礎スピード: 入口5段階は「その倍率になる」方式（乗算で積み上がらない）
-  let baseSpeed = 1;
-  if (has("base-speed-5")) baseSpeed = 1.05;
-  else if (has("base-speed-4")) baseSpeed = 1.04;
-  else if (has("base-speed-3")) baseSpeed = 1.03;
-  else if (has("base-speed-2")) baseSpeed = 1.02;
-  else if (has("base-speed-1")) baseSpeed = 1.01;
-  baseSpeed += 0.01 * has("base-speed-plus-1") + 0.02 * has("base-speed-plus-2")
-    + 0.04 * has("base-speed-final") + 0.01 * has("base-side-speed"); // 最大 ×1.13
+  const u = (id) => (skillRank(id) > 0 ? 1 : 0); // ユニーク（最大Lv.1）
+  const n = (id) => skillRank(id) / 5; // 基礎スキル（最大Lv.5、効果はレベル比例）
+  // 基礎スピード: 「基礎スピード」Lv.1〜5で ×1.01〜×1.05、その先は微増（最大×1.15）
+  const baseSpeed = 1
+    + 0.01 * skillRank("base-speed")
+    + 0.01 * n("base-speed-plus-1") + 0.02 * n("base-speed-plus-2")
+    + 0.01 * n("base-side-speed") + 0.04 * n("base-speed-final")
+    + 0.01 * n("base-aux-speed") + 0.01 * u("base-complete");
   return {
     baseSpeed,
     distanceMult: baseSpeed,
     // 条件付き距離ボーナス（そのセッションの集中分に対する割合）
-    repeatDistanceRate: 0.02 * has("ses-repeat-dist") + 0.03 * has("ses-final"), // 最大+5%
-    cycleDistanceRate: 0.01 * has("ses-cycle-dist"), // サイクルごと、上限+3%
-    streakDistanceRate: 0.02 * has("con-streak-dist"), // 3日以上連続の日
-    arrivalBonusXp: 10 * has("base-arrival") + 10 * has("con-arrival"),
-    baseXpMult: 1 + 0.01 * has("base-xp-1") + 0.01 * has("base-side-xp-1")
-      + 0.01 * has("base-side-xp-2") + 0.02 * has("base-side-xp-3"), // 最大+5%
-    allXpMult: 1 + 0.03 * has("base-unique-xp") + 0.03 * has("con-unique-xp"), // 最大+6%
-    dailyCount: 3 + has("base-daily-plus") + has("ses-daily-plus"), // 最大5つ
-    dailyXpMult: 1 + 0.05 * has("ses-daily-xp") + 0.05 * has("con-daily-xp"),
-    firstSessionBonus: 0.03 * has("ses-first"),
-    repeatXpBonus: 0.03 * has("ses-repeat-1") + 0.03 * has("ses-repeat-2")
-      + 0.04 * has("ses-repeat-3") + 0.05 * has("ses-final"), // 最大+15%
-    thirdPlusBonus: 0.05 * has("ses-third"),
-    cycleXpPer: 0.01 * has("ses-cycle-1") + 0.01 * has("ses-cycle-2"),
-    cycleXpCap: 0.05 * has("ses-cycle-1") + 0.05 * has("ses-cycle-2"),
-    flatXpPerSession: has("ses-flat-1") + has("ses-flat-2"),
-    long25Bonus: 0.03 * has("con-long-25") + 0.02 * has("con-long-25-plus"),
-    long50Bonus: 0.05 * has("con-long-50"),
-    long90Bonus: 0.07 * has("con-long-90"),
-    streakAdd: 0.01 * has("con-streak-1") + 0.01 * has("con-streak-2")
-      + 0.02 * has("con-streak-3") + 0.01 * has("con-side-streak"), // 最大+0.05
-    streakCap: 2.00 + 0.05 * has("con-streak-cap"),
-    streakExcessFactor: has("con-final") ? 1.1 : 1,
-    weeklyStreakBonus: 0.05 * has("con-weekly"),
-    tagDiversityBonus: 0.05 * has("ses-tags"),
-    weekendBonus: 0.05 * has("ses-weekend"),
-    dawnDuskBonus: 0.05 * has("con-dawn"),
+    repeatDistanceRate: 0.02 * n("ses-repeat-dist") + 0.03 * u("ses-final"), // 最大+5%
+    cycleDistanceRate: 0.01 * n("ses-cycle-dist"), // サイクルごと、上限+3%
+    streakDistanceRate: 0.02 * n("con-streak-dist"), // 3日以上連続の日
+    arrivalBonusXp: 10 * u("base-arrival") + 10 * u("con-arrival"),
+    baseXpMult: 1 + 0.01 * n("base-xp-1") + 0.01 * n("base-side-xp-1")
+      + 0.01 * n("base-side-xp-2") + 0.02 * n("base-side-xp-3")
+      + 0.02 * u("base-xp-resonance"), // 最大+7%
+    allXpMult: 1 + 0.03 * u("base-unique-xp") + 0.03 * u("base-unique-xp-2")
+      + 0.03 * u("con-unique-xp"), // 最大+9%
+    dailyCount: 3 + u("base-daily-plus") + u("ses-daily-plus"), // 最大5つ
+    dailyXpMult: 1 + 0.05 * u("ses-daily-xp") + 0.05 * u("con-daily-xp"),
+    firstSessionBonus: 0.03 * n("ses-first"),
+    repeatXpBonus: 0.03 * n("ses-repeat-1") + 0.03 * n("ses-repeat-2")
+      + 0.04 * n("ses-repeat-3") + 0.05 * u("ses-final"), // 最大+15%
+    thirdPlusBonus: 0.05 * u("ses-third"),
+    cycleXpPer: 0.01 * n("ses-cycle-1") + 0.01 * n("ses-cycle-2"),
+    cycleXpCap: 0.05 * n("ses-cycle-1") + 0.05 * n("ses-cycle-2"),
+    flatXpPerSession: 1 * n("ses-flat-1") + 1 * n("ses-flat-2"),
+    long25Bonus: 0.03 * n("con-long-25") + 0.02 * n("con-long-25-plus"),
+    long50Bonus: 0.05 * n("con-long-50"),
+    long90Bonus: 0.07 * n("con-long-90"),
+    streakAdd: 0.01 * n("con-streak-1") + 0.01 * n("con-streak-2")
+      + 0.02 * n("con-streak-3") + 0.01 * n("con-side-streak"), // 最大+0.05
+    streakCap: 2.00 + 0.05 * u("con-streak-cap"),
+    streakExcessFactor: u("con-final") ? 1.1 : 1,
+    weeklyStreakBonus: 0.05 * u("con-weekly"),
+    tagDiversityBonus: 0.05 * u("ses-tags"),
+    weekendBonus: 0.05 * u("ses-weekend"),
+    dawnDuskBonus: 0.05 * n("con-dawn"),
   };
 }
 function distanceMultiplier() { return skillEffects().distanceMult; }
 
 /* ---------- 星間航路：距離システム ----------
-   基本は勉強1分 = 1km。基礎性能上昇で基礎スピードが少しずつ上がり（最大×1.13）、
+   基本は勉強1分 = 1km。基礎性能上昇で基礎スピードが少しずつ上がり（最大×1.15）、
    セッション／連続時間ブーストの条件ボーナス距離が加わる（実効でも最大×1.21程度）。
    目的地までの距離は実距離のままで、海王星は相当勉強しないと到達できない。 */
 const START_PLACE = { id: "earth", name: "地球", km: 0, realKm: 0, color: "#3a7bd5", color2: "#7db3e8", desc: "出発地点", area: "宇宙" };
@@ -874,7 +892,8 @@ function skillStateClass(skill) {
   const rank = skillRank(skill.id);
   if (rank >= skill.maxRank) return "owned";
   if (!skillPrereqMet(skill)) return "locked";
-  return availableSp() >= skill.cost ? "buyable" : "poor";
+  const base = availableSp() >= skill.cost ? "buyable" : "poor";
+  return rank > 0 ? `${base} partial` : base;
 }
 /* 直角に折れるトレース（配線）のパス */
 function tracePath(x1, y1, x2, y2) {
@@ -914,8 +933,8 @@ function renderSkillTree() {
   if (fx.repeatXpBonus) condBonuses.push(`2回目以降セッションXP +${Math.round(fx.repeatXpBonus * 100)}%`);
   if (fx.thirdPlusBonus) condBonuses.push(`3回目以降XP +${Math.round(fx.thirdPlusBonus * 100)}%`);
   if (fx.firstSessionBonus) condBonuses.push(`初回セッションXP +${Math.round(fx.firstSessionBonus * 100)}%`);
-  if (fx.flatXpPerSession) condBonuses.push(`記録ごと +${fx.flatXpPerSession} XP`);
-  if (fx.cycleXpPer) condBonuses.push(`サイクルXP +${Math.round(fx.cycleXpPer * 100)}%/回`);
+  if (fx.flatXpPerSession) condBonuses.push(`記録ごと +${fmtXp(fx.flatXpPerSession)} XP`);
+  if (fx.cycleXpPer) condBonuses.push(`サイクルXP +${Math.round(fx.cycleXpPer * 1000) / 10}%/回`);
   if (fx.long25Bonus) condBonuses.push(`25分以上XP +${Math.round(fx.long25Bonus * 100)}%`);
   if (fx.long50Bonus) condBonuses.push(`50分以上XP +${Math.round(fx.long50Bonus * 100)}%`);
   if (fx.long90Bonus) condBonuses.push(`90分以上XP +${Math.round(fx.long90Bonus * 100)}%`);
@@ -944,12 +963,16 @@ function renderSkillTree() {
       `<div class="skill-status-item"><span class="skill-status-key">${esc(k)}</span><span class="skill-status-val">${esc(v)}</span></div>`).join("");
   document.getElementById("skillRespecBtn").disabled = spentSp() === 0;
   const notice = document.getElementById("skillRefundNotice");
-  if (state.game.skillRefundNotice) {
-    notice.innerHTML = `<span>スキルツリーが回路型に刷新されました。旧ツリーで使ったSPは全額返還され、未振り分けの状態に戻っています（レベル・記録はそのままです）。</span>`
+  const noticeText = state.game.skillRefundNotice
+    ? "スキルツリーが回路型に刷新されました。旧ツリーで使ったSPは全額返還され、未振り分けの状態に戻っています（レベル・記録はそのままです）。"
+    : state.game.skillNotice;
+  if (noticeText) {
+    notice.innerHTML = `<span>${esc(noticeText)}</span>`
       + `<button type="button" id="skillRefundDismiss" class="btn small ghost">了解</button>`;
     notice.classList.remove("hidden");
     document.getElementById("skillRefundDismiss").addEventListener("click", () => {
       state.game.skillRefundNotice = false;
+      state.game.skillNotice = "";
       save();
       renderSkillTree();
     });
@@ -991,7 +1014,8 @@ function renderSkillTree() {
     const cls = skillStateClass(skill);
     const r = skill.unique ? 31 : 25;
     const selected = selectedSkillId === skill.id;
-    const status = cls === "owned" ? "取得済" : `SP ${skill.cost}`;
+    const rank = skillRank(skill.id);
+    const status = cls === "owned" ? `Lv.${rank}/${skill.maxRank} 完了` : `Lv.${rank}/${skill.maxRank}・SP ${skill.cost}`;
     const diamond = skill.unique
       ? `<polygon class="circuit-diamond" points="${p.x},${p.y - r - 9} ${p.x + r + 9},${p.y} ${p.x},${p.y + r + 9} ${p.x - r - 9},${p.y}"/>` : "";
     return `<g class="circuit-node ${cls}${skill.unique ? " unique" : ""}${selected ? " selected" : ""}"
@@ -1062,20 +1086,25 @@ function renderSkillDetail() {
   const rank = skillRank(skill.id);
   const cls = skillStateClass(skill);
   const reqText = skill.requires.length
-    ? skill.requires.map((req) => `${SKILL_BY_ID[req.id].name}${skillRank(req.id) >= req.rank ? "（達成）" : "（未達）"}`).join("＋")
+    ? skill.requires.map((req) => `${SKILL_BY_ID[req.id].name} Lv.${skillRank(req.id)}/${req.rank}${skillRank(req.id) >= req.rank ? "（達成）" : "（未達）"}`).join("＋")
     : "前提なし";
-  const canBuy = cls === "buyable";
-  const status = cls === "owned" ? "取得済み" : cls === "locked" ? "前提スキル未達"
-    : cls === "poor" ? `SP不足（あと${skill.cost - availableSp()} SP）` : `SP ${skill.cost} で購入`;
+  const canBuy = cls.includes("buyable");
+  const status = cls === "owned" ? `Lv.${rank}/${skill.maxRank} 完了` : cls === "locked" ? "前提スキル未達"
+    : cls.includes("poor") ? `SP不足（あと${skill.cost - availableSp()} SP）`
+    : `SP ${skill.cost} で Lv.${rank + 1} に強化`;
+  const nextText = rank >= skill.maxRank
+    ? (skill.unique ? "ユニークスキルはLv.1で完了し、次のスキルへ進めます。" : "Lv.5到達済み。次のスキルへ進めます。")
+    : `あと${skill.maxRank - rank}レベル（Lv.${skill.maxRank}）まで上げると次のスキルへ進めます。`;
   detail.innerHTML = `
     <div class="skill-detail-head">
       <span class="skill-icon" style="color:${branch.color}">${skillIconSvg(skill.icon)}</span>
       <strong>${esc(skill.name)}</strong>
       <span class="skill-detail-branch" style="--branch:${branch.color}">${esc(branch.name)}</span>
       ${skill.unique ? `<span class="skill-unique-badge">ユニーク</span>` : ""}
-      <span class="skill-rank">ランク ${rank}/${skill.maxRank}</span>
+      <span class="skill-rank">レベル ${rank}/${skill.maxRank}</span>
     </div>
     <p class="skill-detail-desc">${esc(skill.desc)}</p>
+    <p class="skill-detail-next">${esc(nextText)}</p>
     <div class="skill-detail-meta">
       <span>コスト: SP ${skill.cost}（所有 ${availableSp()} SP）</span>
       <span>前提: ${esc(reqText)}</span>
@@ -1095,7 +1124,7 @@ function buySkill(id) {
   renderDaily();
   renderProgress();
   syncPlaces(true); // 距離上昇で目的地に到達したらお祝い＋到達ボーナス
-  toast(`「${skill.name}」を取得しました`);
+  toast(`「${skill.name}」を Lv.${skillRank(id)}/${skill.maxRank} に強化しました`);
 }
 function openSkillTree() {
   renderSkillTree();

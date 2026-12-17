@@ -1105,3 +1105,8 @@ body::after {
 @media (prefers-reduced-motion: reduce) {
   .route-pulse { animation: none; opacity: .5; }
 }
+
+/* 基礎スキル育成中（Lv.1〜4） */
+.circuit-node.partial .circuit-node-face { fill: color-mix(in srgb, var(--branch) 16%, rgba(10,18,48,.95)); }
+.circuit-node.partial .circuit-node-cost { fill: var(--branch); }
+.skill-detail-next { margin: 2px 0 8px; color: var(--glow); font-size: .88rem; font-weight: 700; }
