@@ -24,7 +24,7 @@ function defaultState() {
       xp: 0,
       xpScheme: 2, // 2 = 60XPで1レベル固定
       skills: {}, // {skillId: rank}
-      skillTreeVersion: 4, // 4 = 基礎性能／ブースト性能の2ツリー（基礎Lv.5／ユニーク・最終Lv.1）
+      skillTreeVersion: 5, // 5 = 基礎性能（速度/経験値分離）／ブースト性能の2ツリー
       skillRefundNotice: false, // 旧ツリーのSP返還を知らせる表示
       skillNotice: "", // スキルツリー移行のお知らせ文
       maxLevel: 1, // 到達した最高レベル（SP総数の基準）
@@ -80,16 +80,18 @@ function loadState() {
     if (!result.game.skills || typeof result.game.skills !== "object" || Array.isArray(result.game.skills)) {
       result.game.skills = {};
     }
-    // スキルツリー刷新の移行（v47）: 旧3枝ツリーで使ったSPは全額返還して
-    // 未振り分けに戻す。レベル・XP・記録・タグは保持し、到達済み最大距離
-    // （maxDistanceKm）も保持するので到達済み天体・テーマ解放は巻き戻らない。
-    if (!parsed.game || parsed.game.skillTreeVersion !== 4) {
+    // スキルツリー移行（v47: 2本化、v48: 基礎性能の速度/経験値スキル分離と
+    // デイリー拡張端子・改の最終直前への配置変更）: 旧ツリーで使ったSPは
+    // 全額返還して未振り分けに戻す。レベル・XP・記録・タグは保持し、
+    // 到達済み最大距離（maxDistanceKm）も保持するので到達済み天体・
+    // テーマ解放は巻き戻らない。
+    if (!parsed.game || parsed.game.skillTreeVersion !== 5) {
       if (Object.keys(result.game.skills).length > 0) {
         result.game.skills = {};
         result.game.skillRefundNotice = true;
-        result.game.skillNotice = "スキルツリーが「基礎性能」「ブースト性能」の2本に刷新されました。旧ツリーで使ったSPは全額返還され、未振り分けの状態に戻っています（レベル・記録・到達済み天体はそのままです）。";
+        result.game.skillNotice = "基礎性能ツリーが速度専用・経験値専用スキルに分かれ、デイリー拡張端子・改が最終スキルの直前に移動しました。使ったSPは全額返還され、未振り分けの状態に戻っています（レベル・記録・到達済み天体はそのままです）。";
       }
-      result.game.skillTreeVersion = 4;
+      result.game.skillTreeVersion = 5;
       migrationApplied = true;
     }
     result.game.skillRefundNotice = !!result.game.skillRefundNotice;
@@ -153,9 +155,15 @@ function formatDuration(sec) {
   if (s > 0 && sec < 600) return `${m}分${s}秒`;
   return `${m}分`;
 }
+/* 集計上のタグキー: 存在するタグはそのid、タグ無しと削除済みタグは
+   まとめて null（「タグなし」）として扱う。記録データ自体は書き換えない。 */
+function tagKey(id) {
+  return id && state.tags.some((t) => t.id === id) ? id : null;
+}
 function tagById(id) {
-  if (!id) return { id: null, name: "タグなし", color: "#9a9a9a" };
-  return state.tags.find((t) => t.id === id) || { id, name: "削除済みタグ", color: "#9a9a9a" };
+  const key = tagKey(id);
+  if (!key) return { id: null, name: "タグなし", color: "#9a9a9a" };
+  return state.tags.find((t) => t.id === key);
 }
 function recordsOn(dateStr) {
   return state.records
@@ -220,27 +228,29 @@ const addFx = (speed, xp) => ({ kind: "add", speed, xp });
 const multFx = (speed, xp) => ({ kind: "mult", speed, xp });
 const boostFx = (per) => ({ kind: "boost", per });
 const SKILLS = [
-  /* ===== 基礎性能（20ノード: 加算6・倍率8・ユニーク5・最終1） ===== */
-  skillNode("base-add-1", "base", "s1", "推進コイル微調整", "coil", [], "速度+0.02km/分・経験値+0.005XP/分（1Lvごと）。", "normal", addFx(0.02, 0.005)),
-  skillNode("base-add-2", "base", "s2", "基礎回路の整流", "circuit", ["base-add-1"], "速度+0.05km/分・経験値+0.005XP/分（1Lvごと）。", "normal", addFx(0.05, 0.005)),
-  skillNode("base-add-3", "base", "s3", "補助スラスター", "ship", ["base-add-2"], "速度+0.12km/分・経験値+0.01XP/分（1Lvごと）。", "normal", addFx(0.12, 0.01)),
+  /* ===== 基礎性能（20ノード: 速度専用7・経験値専用7・ユニーク5・最終1。
+     通常スキルは速度と経験値を別スキルに分離し、本線で交互に並べる。
+     加算合計・倍率の積は分離前と同等に保ち、全取得時の速度・経験値は不変） ===== */
+  skillNode("base-add-1", "base", "s1", "推進コイル微調整", "coil", [], "速度+0.04km/分（1Lvごと）。", "normal", addFx(0.04, 0)),
+  skillNode("base-add-2", "base", "s2", "学習回路の整流", "circuit", ["base-add-1"], "経験値+0.01XP/分（1Lvごと）。", "normal", addFx(0, 0.01)),
+  skillNode("base-add-3", "base", "s3", "補助スラスター", "ship", ["base-add-2"], "速度+0.25km/分（1Lvごと）。", "normal", addFx(0.25, 0)),
   skillNode("base-daily-plus", "base", "s4", "デイリー拡張端子", "list", ["base-add-3"], "デイリーが1つ増える（初期3つ、最大5つ）。", "unique", { kind: "unique" }),
-  skillNode("base-add-4", "base", "s5", "推進コイル増幅", "coil", ["base-daily-plus"], "速度+0.3km/分・経験値+0.01XP/分（1Lvごと）。", "normal", addFx(0.3, 0.01)),
-  skillNode("base-mult-1", "base", "s6", "高効率変換器", "chip", ["base-add-4"], "速度×1.06・経験値×1.002（1Lvごと）。", "normal", multFx(1.06, 1.002)),
-  skillNode("base-mult-2", "base", "s7", "予備スラスター", "satellite", ["base-mult-1"], "速度×1.08・経験値×1.003（1Lvごと）。", "normal", multFx(1.08, 1.003)),
+  skillNode("base-add-4", "base", "s5", "記憶回路増幅", "coil", ["base-daily-plus"], "経験値+0.02XP/分（1Lvごと）。", "normal", addFx(0, 0.02)),
+  skillNode("base-mult-1", "base", "s6", "高効率変換器", "chip", ["base-add-4"], "速度×1.145（1Lvごと）。", "normal", multFx(1.145, 1)),
+  skillNode("base-mult-2", "base", "s7", "予備演算回路", "satellite", ["base-mult-1"], "経験値×1.005（1Lvごと）。", "normal", multFx(1, 1.005)),
   skillNode("base-morning", "base", "s8", "暁の航行", "horizon", ["base-mult-2"], "朝9時前の経験値が+10%。", "unique", { kind: "unique" }),
-  skillNode("base-mult-4", "base", "s9", "主推進コイル", "coil", ["base-morning"], "速度×1.12・経験値×1.005（1Lvごと）。", "normal", multFx(1.12, 1.005)),
-  skillNode("base-mult-5", "base", "s10", "重力スリング回路", "spiral", ["base-mult-4"], "速度×1.14・経験値×1.006（1Lvごと）。", "normal", multFx(1.14, 1.006)),
-  skillNode("base-mult-7", "base", "s11", "最終推進コイル", "core", ["base-mult-5"], "速度×1.18・経験値×1.008（1Lvごと）。", "normal", multFx(1.18, 1.008)),
-  skillNode("base-final", "base", "s12", "基礎性能・完全回路", "core", ["base-mult-7"], "速度×3.5・経験値×1.15になる最終スキル。", "final", multFx(3.5, 1.15)),
-  skillNode("base-add-5", "base", "a1", "補助電源", "bolt", ["base-add-2"], "速度+0.8km/分・経験値+0.015XP/分（1Lvごと）。", "normal", addFx(0.8, 0.015)),
+  skillNode("base-mult-4", "base", "s9", "主推進コイル", "coil", ["base-morning"], "速度×1.277（1Lvごと）。", "normal", multFx(1.277, 1)),
+  skillNode("base-mult-5", "base", "s10", "集中演算回路", "spiral", ["base-mult-4"], "経験値×1.011（1Lvごと）。", "normal", multFx(1, 1.011)),
+  skillNode("base-mult-7", "base", "s11", "最終推進コイル", "core", ["base-mult-5"], "速度×1.416（1Lvごと）。", "normal", multFx(1.416, 1)),
+  skillNode("base-daily-plus-2", "base", "s12", "デイリー拡張端子・改", "list", ["base-mult-7"], "デイリーが1つ増える（初期3つ、最大5つ）。", "unique", { kind: "unique" }),
+  skillNode("base-final", "base", "s13", "基礎性能・完全回路", "core", ["base-daily-plus-2"], "速度×3.5・経験値×1.15になる最終スキル。", "final", multFx(3.5, 1.15)),
+  skillNode("base-add-5", "base", "a1", "補助演算電源", "bolt", ["base-add-2"], "経験値+0.035XP/分（1Lvごと）。", "normal", addFx(0, 0.035)),
   skillNode("base-arrival", "base", "a2", "到達ボーナス", "flag", ["base-add-5"], "目的地に着くたび、経験値+10。", "unique", { kind: "unique" }),
-  skillNode("base-add-6", "base", "b1", "電圧安定化", "wave", ["base-add-4"], "速度+2km/分・経験値+0.02XP/分（1Lvごと）。", "normal", addFx(2, 0.02)),
-  skillNode("base-mult-3", "base", "b2", "補助推進回路", "satellite", ["base-add-6"], "速度×1.10・経験値×1.004（1Lvごと）。", "normal", multFx(1.10, 1.004)),
-  skillNode("base-mult-6", "base", "c1", "核融合炉心", "core", ["base-morning"], "速度×1.16・経験値×1.007（1Lvごと）。", "normal", multFx(1.16, 1.007)),
+  skillNode("base-add-6", "base", "b1", "電圧安定化", "wave", ["base-add-4"], "速度+3km/分（1Lvごと）。", "normal", addFx(3, 0)),
+  skillNode("base-mult-3", "base", "b2", "補助演算回路", "satellite", ["base-add-6"], "経験値×1.012（1Lvごと）。", "normal", multFx(1, 1.012)),
+  skillNode("base-mult-6", "base", "c1", "核融合炉心", "core", ["base-morning"], "速度×1.276（1Lvごと）。", "normal", multFx(1.276, 1)),
   skillNode("base-tags", "base", "c2", "タグ多様性", "tag", ["base-mult-6"], "1日に2種類以上のタグを使うと、経験値+5%。", "unique", { kind: "unique" }),
-  skillNode("base-mult-8", "base", "d1", "反物質タンク", "comet", ["base-mult-5"], "速度×1.20・経験値×1.009（1Lvごと）。", "normal", multFx(1.20, 1.009)),
-  skillNode("base-daily-plus-2", "base", "d2", "デイリー拡張端子・改", "list", ["base-mult-8"], "デイリーが1つ増える（初期3つ、最大5つ）。", "unique", { kind: "unique" }),
+  skillNode("base-mult-8", "base", "d1", "量子演算タンク", "comet", ["base-mult-5"], "経験値×1.016（1Lvごと）。", "normal", multFx(1, 1.016)),
 
   /* ===== ブースト性能（20ノード: ブースト倍率11・条件短縮3・ユニーク5・最終1） ===== */
   skillNode("boost-rate-1", "boost", "s1", "ブースト回路 I", "flame", [], "ブースト倍率+0.002（1Lvごと）。", "normal", boostFx(0.002)),
@@ -408,7 +418,7 @@ function recordDistanceKm(record, sessionOrdinal, fx, recordDates) {
 }
 
 /* ---------- 星間航路：距離システム ----------
-   基本は勉強1分 = 1km。基礎性能で速度(km/分)が上がり（全取得で約7,850km/分）、
+   基本は勉強1分 = 1km。基礎性能で速度(km/分)が上がり（全取得で約7,860km/分）、
    ブースト性能の段階ボーナスが記録ごとの距離に割合で加わる。
    目的地までの距離は実距離のままで、全スキル取得＋継続勉強で海王星へ到達できる。 */
 const START_PLACE = { id: "earth", name: "EARTH", km: 0, realKm: 0, color: "#3a7bd5", color2: "#7db3e8", desc: "地球", area: "宇宙" };
@@ -677,42 +687,49 @@ document.getElementById("routeModal").addEventListener("click", (e) => {
 
 /* デイリー候補（自動判定のみ）: [id, タイトル, XP, 自動判定タイプ, 目標値]
    タイプ: focusMin=今日の合計集中分 / sessions=記録回数 / cycles=ポモドーロ完了サイクル数
-           distinctTags=タグ種類数 / singleMin=1セッションの集中分 / sameTagMin=同じタグの合計分
-   手動チェック型は含めない。すべて今日の記録から自動で判定できる。 */
+           distinctTags=タグ種類数（タグなしは1種類として数える） / singleMin=1セッションの集中分
+           sameTagMin=同じタグ（タグなし含む）の合計分
+           xpToday=今日の集中記録で得たXP / distanceToday=今日の記録で進んだ距離(km)
+   手動チェック型は含めない。すべて今日の記録から自動で判定できる。
+   似た目標の刻みは間引き、集中時間・回数・タグ・XP・距離の各系統に分散させる。 */
 const DAILY_CANDIDATES = [
-  ["d01", "5分だけでも集中する", 10, "focusMin", 5],
+  // 集中時間（合計）
   ["d02", "10分集中する", 10, "focusMin", 10],
-  ["d03", "15分集中する", 10, "focusMin", 15],
   ["d04", "20分集中する", 15, "focusMin", 20],
-  ["d05", "25分集中する", 15, "focusMin", 25],
   ["d06", "30分集中する", 20, "focusMin", 30],
-  ["d07", "40分集中する", 25, "focusMin", 40],
   ["d08", "45分集中する", 30, "focusMin", 45],
-  ["d09", "50分集中する", 30, "focusMin", 50],
   ["d10", "60分集中する", 30, "focusMin", 60],
-  ["d11", "75分集中する", 35, "focusMin", 75],
   ["d12", "90分集中する", 40, "focusMin", 90],
+  // セッション回数
   ["d13", "今日の勉強を記録する", 10, "sessions", 1],
   ["d14", "勉強を2セッション記録する", 20, "sessions", 2],
   ["d15", "勉強を3セッション記録する", 25, "sessions", 3],
   ["d16", "勉強を4セッション記録する", 30, "sessions", 4],
+  // ポモドーロサイクル
   ["d17", "ポモドーロを1サイクル完了して記録する", 15, "cycles", 1],
   ["d18", "ポモドーロを2サイクル完了して記録する", 25, "cycles", 2],
   ["d19", "ポモドーロを3サイクル完了して記録する", 30, "cycles", 3],
-  ["d20", "ポモドーロを4サイクル完了して記録する", 35, "cycles", 4],
+  // タグ
   ["d21", "2種類のタグで勉強する", 20, "distinctTags", 2],
   ["d22", "3種類のタグで勉強する", 25, "distinctTags", 3],
-  ["d23", "1セッションで10分以上集中する", 10, "singleMin", 10],
-  ["d24", "1セッションで15分以上集中する", 15, "singleMin", 15],
-  ["d25", "1セッションで20分以上集中する", 15, "singleMin", 20],
-  ["d26", "1セッションで25分以上集中する", 20, "singleMin", 25],
-  ["d27", "1セッションで30分以上集中する", 25, "singleMin", 30],
-  ["d28", "1セッションで45分以上集中する", 30, "singleMin", 45],
-  ["d29", "同じタグで合計10分勉強する", 15, "sameTagMin", 10],
   ["d30", "同じタグで合計20分勉強する", 20, "sameTagMin", 20],
   ["d31", "同じタグで合計30分勉強する", 25, "sameTagMin", 30],
-  ["d32", "同じタグで合計45分勉強する", 30, "sameTagMin", 45],
   ["d33", "同じタグで合計60分勉強する", 35, "sameTagMin", 60],
+  // 1セッションの長さ
+  ["d24", "1セッションで15分以上集中する", 15, "singleMin", 15],
+  ["d26", "1セッションで25分以上集中する", 20, "singleMin", 25],
+  ["d28", "1セッションで45分以上集中する", 30, "singleMin", 45],
+  // 経験値（集中記録で得たXP。デイリー達成XP自体は数えない）
+  ["d34", "集中記録で10XP稼ぐ", 10, "xpToday", 10],
+  ["d35", "集中記録で25XP稼ぐ", 15, "xpToday", 25],
+  ["d36", "集中記録で40XP稼ぐ", 20, "xpToday", 40],
+  ["d37", "集中記録で60XP稼ぐ", 25, "xpToday", 60],
+  // 距離（今日の記録で進んだkm）
+  ["d38", "10km進む", 10, "distanceToday", 10],
+  ["d39", "30km進む", 15, "distanceToday", 30],
+  ["d40", "60km進む", 20, "distanceToday", 60],
+  ["d41", "100km進む", 25, "distanceToday", 100],
+  ["d42", "300km進む", 30, "distanceToday", 300],
 ].map(([id, title, xp, type, target]) => ({ id, title, xp, type, target }));
 
 const XP_PER_LEVEL = 60;
@@ -754,13 +771,25 @@ function autoProgress(task, dateStr) {
     case "cycles":
       return { current: records.reduce((s, r) => s + (r.cycles || 0), 0), target: task.target, unit: "サイクル" };
     case "distinctTags":
-      return { current: new Set(records.map((r) => r.tagId).filter(Boolean)).size, target: task.target, unit: "種類" };
+      // タグ無し・削除済みタグはまとめて「タグなし」の1種類として数える
+      return { current: new Set(records.map((r) => tagKey(r.tagId))).size, target: task.target, unit: "種類" };
     case "singleMin":
       return { current: records.reduce((m, r) => Math.max(m, r.durationSec), 0) / 60, target: task.target, unit: "分" };
     case "sameTagMin": {
       const perTag = {};
-      for (const r of records) if (r.tagId) perTag[r.tagId] = (perTag[r.tagId] || 0) + r.durationSec;
+      for (const r of records) {
+        const key = tagKey(r.tagId) || "__none__";
+        perTag[key] = (perTag[key] || 0) + r.durationSec;
+      }
       return { current: Math.max(0, ...Object.values(perTag)) / 60, target: task.target, unit: "分" };
+    }
+    case "xpToday":
+      return { current: records.reduce((sum, r) => sum + (r.xpEarned || 0), 0), target: task.target, unit: "XP" };
+    case "distanceToday": {
+      const fx = skillEffects();
+      const dates = new Set(state.records.map((r) => r.date));
+      const km = records.reduce((sum, r, i) => sum + recordDistanceKm(r, i + 1, fx, dates), 0);
+      return { current: km, target: task.target, unit: "km" };
     }
     default:
       return null;
@@ -1067,10 +1096,16 @@ function fmtTrim(v, digits) {
 function skillEffectValue(skill, rank) {
   const fx = skill.effect;
   if (fx.kind === "add") {
-    return ["加算", `速度+${fmtTrim(fx.speed * rank, 3)}km/分・経験値+${fmtTrim(fx.xp * rank, 3)}XP/分`];
+    const parts = [];
+    if (fx.speed) parts.push(`速度+${fmtTrim(fx.speed * rank, 3)}km/分`);
+    if (fx.xp) parts.push(`経験値+${fmtTrim(fx.xp * rank, 3)}XP/分`);
+    return ["加算", parts.join("・")];
   }
   if (fx.kind === "mult") {
-    return ["倍率", `速度×${fmtTrim(Math.pow(fx.speed, rank), 3)}・経験値×${fmtTrim(Math.pow(fx.xp, rank), 3)}`];
+    const parts = [];
+    if (fx.speed !== 1) parts.push(`速度×${fmtTrim(Math.pow(fx.speed, rank), 3)}`);
+    if (fx.xp !== 1) parts.push(`経験値×${fmtTrim(Math.pow(fx.xp, rank), 3)}`);
+    return ["倍率", parts.join("・")];
   }
   if (fx.kind === "boost") {
     return ["ブースト倍率への加算", `+${fmtTrim(fx.per * rank, 3)}`];
@@ -1648,14 +1683,18 @@ function renderStats() {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}-`;
   const allMonthRecords = state.records.filter((r) => r.date.startsWith(monthPrefix));
-  const monthRecords = statsTagFilter === "all" ? allMonthRecords : allMonthRecords.filter((r) => r.tagId === statsTagFilter);
-  if (statsTagFilter !== "all" && !state.tags.some((t) => t.id === statsTagFilter)) statsTagFilter = "all";
+  // フィルター: "all"=すべて / "none"=タグなし（タグ無し＋削除済みタグ）/ それ以外=タグid
+  if (statsTagFilter !== "all" && statsTagFilter !== "none"
+      && !state.tags.some((t) => t.id === statsTagFilter)) statsTagFilter = "all";
+  const matchesFilter = (r) => statsTagFilter === "all"
+    || (statsTagFilter === "none" ? tagKey(r.tagId) === null : r.tagId === statsTagFilter);
+  const monthRecords = allMonthRecords.filter(matchesFilter);
   const filterEl = document.getElementById("statsTagFilter");
-  filterEl.innerHTML = `<option value="all">すべて</option>` +
+  filterEl.innerHTML = `<option value="all">すべて</option><option value="none">タグなし</option>` +
     state.tags.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
   filterEl.value = statsTagFilter;
-  const cumSec = state.records.filter((r) => statsTagFilter === "all" || r.tagId === statsTagFilter).reduce((s, r) => s + r.durationSec, 0);
-  document.getElementById("tagCumulative").textContent = `${statsTagFilter === "all" ? "全タグ" : tagById(statsTagFilter).name}の累計勉強時間：${formatDuration(cumSec)}`;
+  const cumSec = state.records.filter(matchesFilter).reduce((s, r) => s + r.durationSec, 0);
+  document.getElementById("tagCumulative").textContent = `${statsTagFilter === "all" ? "全タグ" : statsTagFilter === "none" ? "タグなし" : tagById(statsTagFilter).name}の累計勉強時間：${formatDuration(cumSec)}`;
 
   const totalSec = monthRecords.reduce((s, r) => s + r.durationSec, 0);
   const studyDays = new Set(monthRecords.map((r) => r.date)).size;
@@ -1670,7 +1709,8 @@ function renderStats() {
   for (const r of monthRecords) {
     if (!perDay.has(r.date)) perDay.set(r.date, new Map());
     const m = perDay.get(r.date);
-    m.set(r.tagId, (m.get(r.tagId) || 0) + r.durationSec);
+    const key = tagKey(r.tagId);
+    m.set(key, (m.get(key) || 0) + r.durationSec);
   }
   const maxDaySec = Math.max(0, ...[...perDay.values()].map(
     (m) => [...m.values()].reduce((a, b) => a + b, 0)));
@@ -1743,7 +1783,8 @@ function renderStats() {
   // 凡例（その月に使われたタグ）
   const tagTotals = new Map();
   for (const r of monthRecords) {
-    tagTotals.set(r.tagId, (tagTotals.get(r.tagId) || 0) + r.durationSec);
+    const key = tagKey(r.tagId);
+    tagTotals.set(key, (tagTotals.get(key) || 0) + r.durationSec);
   }
   document.getElementById("tagLegend").innerHTML = [...tagTotals.entries()]
     .sort((a, b) => b[1] - a[1])
@@ -1763,7 +1804,7 @@ function renderStats() {
     const inMonth = d.getMonth() === month;
     const dayRecords = recordsOn(dateStr);
     const dayTotal = dayRecords.reduce((s, r) => s + r.durationSec, 0);
-    const tagIds = [...new Set(dayRecords.map((r) => r.tagId))].slice(0, 4);
+    const tagIds = [...new Set(dayRecords.map((r) => tagKey(r.tagId)))].slice(0, 4);
     calHtml += `<button type="button" class="cal-cell ${inMonth ? "" : "other"} ${dateStr === today ? "today" : ""} ${dateStr === selectedDate ? "selected" : ""}" data-date="${dateStr}">
       <span class="cal-day">${d.getDate()}</span>
       ${dayTotal ? `<span class="cal-min">${formatDuration(dayTotal)}</span>` : ""}
@@ -1822,7 +1863,7 @@ function renderDaily() {
     const progressPct = Math.min(100, (p.current / p.target) * 100);
     const progressText = p.unit === "分"
       ? `${formatDuration(p.current * 60)} / ${p.target}分`
-      : `${Math.floor(p.current)} / ${p.target}${p.unit}`;
+      : `${fmtNum(Math.floor(p.current))} / ${fmtNum(p.target)}${p.unit}`;
     return `<li class="task-item ${done ? "done" : ""}" data-task-id="${esc(task.id)}">
       <span class="task-check" aria-hidden="true">${done ? "✓" : ""}</span>
       <div class="task-main">
