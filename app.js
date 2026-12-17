@@ -1197,11 +1197,8 @@ function renderSkillDetail() {
     : cls.includes("poor") ? `SP不足（保有 ${availableSp()} SP）`
     : "";
   const levelText = rank >= skill.maxRank
-    ? `Lv.${rank}/${skill.maxRank}（最大）`
-    : `Lv.${rank}/${skill.maxRank} → 次は ${nextVal(`Lv.${rank + 1}`)}`;
-  const prereqText = skill.requires.length
-    ? skill.requires.map((req) => `${SKILL_BY_ID[req.id].name} Lv.${req.rank}`).join("＋")
-    : "なし";
+    ? `Lv.${rank}（最大）`
+    : `Lv.${rank} → ${nextVal(`Lv.${rank + 1}`)}`;
   document.getElementById("skillPopupBody").innerHTML = `
     <div class="skill-detail-head">
       <span class="skill-icon" style="color:${branch.color}">${skillIconSvg(skill.icon)}</span>
@@ -1212,9 +1209,7 @@ function renderSkillDetail() {
     <p class="skill-detail-desc">${esc(skill.desc)}</p>
     <dl class="skill-popup-meta">
       <div><dt>レベル</dt><dd>${levelText}</dd></div>
-      ${skillEffectValue(skill, rank) !== null ? `<div><dt>効果</dt><dd>${skillEffectText(skill, rank)}</dd></div>` : ""}
-      <div><dt>全体</dt><dd>${skillTotalText(skill, rank)}</dd></div>
-      ${skill.requires.length ? `<div><dt>前提</dt><dd>${esc(prereqText)}</dd></div>` : ""}
+      <div><dt>獲得後</dt><dd>${skillTotalText(skill, rank)}</dd></div>
     </dl>
     ${reason ? `<p class="skill-popup-reason">${esc(reason)}</p>` : ""}
     <button type="button" id="skillBuyBtn" class="btn ${canBuy ? "go" : "ghost"} skill-popup-buy" ${canBuy ? "" : "disabled"}>
