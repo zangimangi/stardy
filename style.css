@@ -631,8 +631,8 @@ body { transition: background-color .6s ease, color .6s ease; }
 .map-body.current .map-orb { stroke: #ffc93a; stroke-width: 3; }
 .map-ring { fill: none; stroke: #e8d9a8; stroke-width: 4; opacity: .85; }
 .map-body.locked .map-ring { opacity: .35; }
-.map-label { fill: #ffffff; font-size: 16px; font-weight: 800; }
-.map-sub { fill: #aeb9e8; font-size: 12.5px; font-weight: 600; }
+.map-label { fill: #ffffff; font-size: 16px; font-weight: 800; paint-order: stroke; stroke: rgba(5,7,28,.85); stroke-width: 4px; stroke-linejoin: round; }
+.map-sub { fill: #aeb9e8; font-size: 12.5px; font-weight: 600; paint-order: stroke; stroke: rgba(5,7,28,.85); stroke-width: 3px; stroke-linejoin: round; }
 .map-body.locked .map-label { fill: #8b94bd; }
 .map-pulse { fill: none; stroke: #ffc93a; stroke-width: 2.5; opacity: .8; animation: mapPulse 1.8s ease-out infinite; transform-origin: center; transform-box: fill-box; }
 @keyframes mapPulse { 0% { transform: scale(.82); opacity: .9; } 100% { transform: scale(1.35); opacity: 0; } }

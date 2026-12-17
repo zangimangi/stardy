@@ -311,14 +311,18 @@ function renderProgress() {
     const done = p.id === "earth" || reached.some((r) => r.id === p.id);
     const isCur = cur.id === p.id;
     const isNext = next && next.id === p.id;
-    const labelY = pt.y > 180 ? pt.y + pt.r + 22 : pt.y - pt.r - 12;
-    const subY = labelY + (pt.y > 180 ? 17 : -2);
+    const below = pt.y > 180;
+    const labelY = below ? pt.y + pt.r + 22 : pt.y - pt.r - 28;
+    const subY = below ? labelY + 17 : pt.y - pt.r - 11;
+    const labelX = Math.min(Math.max(pt.x, 72), W - 72);
+    const anchor = pt.x < 72 ? "start" : pt.x > W - 72 ? "end" : "middle";
+    const textX = anchor === "start" ? 10 : anchor === "end" ? W - 10 : labelX;
     return `<g class="map-body ${done ? "reached" : "locked"} ${isCur ? "current" : ""} ${isNext ? "next" : ""}">
       ${isNext ? `<circle cx="${pt.x}" cy="${pt.y}" r="${pt.r + 9}" class="map-pulse"/>` : ""}
       ${p.id === "saturn" ? `<ellipse cx="${pt.x}" cy="${pt.y}" rx="${pt.r + 15}" ry="${(pt.r + 15) * 0.32}" class="map-ring" transform="rotate(-14 ${pt.x} ${pt.y})"/>` : ""}
       <circle cx="${pt.x}" cy="${pt.y}" r="${pt.r}" fill="url(#grad-${p.id})" class="map-orb"/>
-      <text x="${pt.x}" y="${labelY}" class="map-label" text-anchor="middle">${esc(p.name)}${isCur ? "（現在地）" : ""}</text>
-      <text x="${pt.x}" y="${subY}" class="map-sub" text-anchor="middle">${p.id === "earth" ? "出発" : done ? "到達済み" : `${fmtNum(p.threshold)}m`}</text>
+      <text x="${textX}" y="${labelY}" class="map-label" text-anchor="${anchor}">${esc(p.name)}${isCur ? "（現在地）" : ""}</text>
+      <text x="${textX}" y="${subY}" class="map-sub" text-anchor="${anchor}">${p.id === "earth" ? "出発" : done ? "到達済み" : `${fmtNum(p.threshold)}m`}</text>
     </g>`;
   }).join("");
   const defs = bodies.map((p) => `<radialGradient id="grad-${p.id}" cx="35%" cy="32%" r="80%">
