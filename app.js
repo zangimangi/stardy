@@ -639,10 +639,10 @@ function showPlaceCelebration(place, count, bonusXp) {
   document.getElementById("celebrationModal").classList.remove("hidden");
 }
 /* タイマー左端の進行路：縦型ルート表示。
-   常時表示は現在地＋次の目標の2行のみ（到達が進んでも縦に伸びない）。
-   全体航路は「全体を見る」ボタンのポップアップで、EARTH〜到達済み・現在地・
-   次の目標までを表示する。それより先の目標は到達するまで伏せ、
-   目標に到達するたびに次の目標が上に現れる。星一覧リストは置かない。 */
+   常時表示は現在地＋次の目標＋その先2惑星の最大4行（到達が進んでも縦に伸びない）。
+   現在地と次の目標以外（先の惑星・到達済み）は彩度を薄く表示する。
+   全体航路は「全体を見る」ボタンのポップアップで、未到達部分も含め
+   EARTH〜NEPTUNEの全11行を常に表示する。星一覧リストは置かない。 */
 function routeOrbHtml(p, sizeClass) {
   if (p.id === "iss") {
     return `<span class="route-orb iss ${sizeClass}" aria-hidden="true">
@@ -652,7 +652,7 @@ function routeOrbHtml(p, sizeClass) {
   return `<span class="route-orb ${sizeClass}${p.id === "saturn" ? " saturn" : ""}${p.id === "sun" ? " sun" : ""}"
     style="background:radial-gradient(circle at 32% 30%, ${p.color2}, ${p.color} 62%, #0a0e2a 105%)" aria-hidden="true"></span>`;
 }
-function routeTrackHtml(visible, cur, next, dist, frac, span) {
+function routeTrackHtml(visible, cur, next, dist, frac, span, isFull = false) {
   const ROW_H = 104;
   const curIndex = visible.findIndex((p) => p.id === cur.id);
   // 現在地マーカー（宇宙船）の縦位置: 現在地の行中心から次の目標へ向けて進む
@@ -662,8 +662,9 @@ function routeTrackHtml(visible, cur, next, dist, frac, span) {
   const rows = [...visible].reverse().map((p) => {
     const isCur = cur.id === p.id;
     const isNext = next && next.id === p.id;
-    const cls = isNext ? "next" : isCur ? "current" : "reached";
-    const status = isNext ? "次の目標" : isCur ? "現在地" : "到達済み";
+    const isUpcoming = next && p.km > next.km;
+    const cls = isNext ? "next" : isCur ? "current" : isUpcoming ? "upcoming dim" : "reached dim";
+    const status = isNext ? "次の目標" : isCur ? "現在地" : isUpcoming ? "" : "到達済み";
     const meta = !isNext && p.id !== "earth"
       ? `EARTHから実距離 約${fmtKm(p.realKm)}`
       : "";
@@ -674,7 +675,7 @@ function routeTrackHtml(visible, cur, next, dist, frac, span) {
     return `<div class="route-row ${cls}" data-place="${p.id}">
       <span class="route-node">${routeOrbHtml(p, isNext || isCur ? "big" : "")}${isNext ? `<span class="route-pulse" aria-hidden="true"></span>` : ""}</span>
       <span class="route-info">
-        <span class="route-name">${esc(p.name)}<span class="route-status">${status}</span></span>
+        <span class="route-name">${esc(p.name)}${status ? `<span class="route-status">${status}</span>` : ""}</span>
         <span class="route-desc">${esc(p.desc)}</span>
         ${meta ? `<span class="route-meta">${esc(meta)}</span>` : ""}
         ${progressBar}
@@ -688,32 +689,31 @@ function routeTrackHtml(visible, cur, next, dist, frac, span) {
        <span class="route-ship" style="bottom:${shipBottom}px" aria-hidden="true">
          <svg viewBox="-30 -16 60 32">${shipMarkerSvg(0, 0, 1, -90)}</svg>
        </span>
-       ${next ? `<span class="route-fade" aria-hidden="true"></span>` : `<div class="route-complete">全目的地到達！</div>`}
+       ${next ? (isFull ? "" : `<span class="route-fade" aria-hidden="true"></span>`) : `<div class="route-complete">全目的地到達！</div>`}
      </div>`;
 }
 function renderProgress() {
   const dist = distanceKm();
   const cur = currentPlace(dist);
   const next = nextPlace(dist);
-  const reached = reachedPlaces();
+  // 要約パネルは累計距離のみ（現在地・次の目標は進行路の行で表示）
   document.getElementById("progressSummary").innerHTML =
-    `<div class="progress-stat"><span class="progress-num">${fmtKm(dist)}</span><span class="progress-cap">累計距離</span></div>` +
-    `<div class="progress-stat"><span class="progress-num">${esc(cur.name)}</span><span class="progress-cap">現在地（${esc(cur.desc)}）</span></div>` +
-    `<div class="progress-stat"><span class="progress-num">${next ? esc(next.name) : "到達完了"}</span><span class="progress-cap">${next ? `次の目標（${esc(next.desc)}）` : "全目的地到達"}</span></div>`;
+    `<div class="progress-stat"><span class="progress-num">${fmtKm(dist)}</span><span class="progress-cap">累計距離</span></div>`;
 
   const span = next ? Math.max(1, next.km - cur.km) : 1;
   const frac = next ? Math.min(1, Math.max(0, (dist - cur.km) / span)) : 0;
 
-  // 常時表示は現在地＋次の目標のみ（次の目標がなければ現在地のみ）
-  const compact = next ? [cur, next] : [cur];
+  // 次の目標＋その先2惑星（海王星到達後は空、終盤はある分だけ）
+  const ahead = DESTINATIONS.filter((p) => p.km > dist).slice(0, 3);
+  // 常時表示は現在地＋次の目標＋その先2惑星の最大4行
+  const compact = [cur, ...ahead];
   document.getElementById("progressRoute").innerHTML =
     routeTrackHtml(compact, cur, next, dist, frac, span);
 
-  // 全体航路（ポップアップ）: EARTH・到達済み・次の目標だけ（先の目標は伏せる）
-  const full = [START_PLACE, ...DESTINATIONS.filter((p) => reached.some((r) => r.id === p.id))];
-  if (next) full.push(next);
+  // 全体航路（ポップアップ）: 未到達部分も含めEARTH〜NEPTUNEの全11行を常に表示
+  const full = [START_PLACE, ...DESTINATIONS];
   document.getElementById("routeFull").innerHTML =
-    routeTrackHtml(full, cur, next, dist, frac, span);
+    routeTrackHtml(full, cur, next, dist, frac, span, true);
 }
 function openRouteFull() {
   renderProgress();

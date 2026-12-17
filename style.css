@@ -2651,8 +2651,6 @@ input[type="checkbox"]:checked::after { left: 22px; }
 .summary-card:nth-child(3)::before { content: "DAILY AVG"; }
 .summary-card:nth-child(4)::before { content: "SESSIONS"; }
 .progress-stat:nth-child(1)::before { content: "ODOMETER"; }
-.progress-stat:nth-child(2)::before { content: "POSITION"; }
-.progress-stat:nth-child(3)::before { content: "NEXT TARGET"; }
 .skill-perf-item:nth-child(1)::before { content: "BASE SPEED"; }
 .skill-perf-item:nth-child(2)::before { content: "SESSION BOOST"; }
 .skill-perf-item:nth-child(3)::before { content: "FOCUS BOOST"; }
@@ -3488,7 +3486,7 @@ body::before {
     border-right: none; border-top: 1px solid var(--border);
     padding-right: 0; padding-top: 14px;
   }
-  .timer-route .progress-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .timer-route .progress-summary { grid-template-columns: minmax(0, 1fr); }
   .timer-route .progress-num { font-size: .92rem; }
   .timer-route .progress-cap { font-size: .72rem; }
 }
@@ -3527,3 +3525,12 @@ body::before {
 .route-full .route-progress-text { font-size: .7rem; line-height: 1.35; }
 /* 海王星到達後の常時表示（1行）では「全目的地到達！」を天体名に重ねない */
 .timer-route .route-complete { top: -10px; right: 6px; font-size: .82rem; }
+
+/* ============================================================
+   v46: POSITION / NEXT TARGETパネル削除
+   進行路は現在地＋次の目標＋その先2惑星（最大4行）
+   現在地と次の目標以外は彩度を薄く表示
+   ============================================================ */
+.route-row.dim { filter: saturate(.18); opacity: .72; }
+.route-row.upcoming .route-info { border-left-color: var(--border); }
+.route-row.upcoming .route-name { color: var(--muted); }
