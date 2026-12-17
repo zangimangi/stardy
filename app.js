@@ -22,7 +22,7 @@ function defaultState() {
     legacyDefaultTagsRemoved: false, // 旧版デフォルトタグの自動除去を一度だけ行うためのフラグ
     game: {
       xp: 0,
-      xpScheme: 2, // 2 = 60XPで1レベル固定
+      xpScheme: 3, // 3 = Lv1〜3:20XP、Lv4〜10:30XP、Lv11〜20:45XP、Lv21以降:60XP
       skills: {}, // {skillId: rank}
       skillTreeVersion: 5, // 5 = 基礎性能（速度/経験値分離）／ブースト性能の2ツリー
       skillRefundNotice: false, // 旧ツリーのSP返還を知らせる表示
@@ -75,8 +75,9 @@ function loadState() {
       result.legacyDefaultTagsRemoved = true;
       migrationApplied = true;
     }
-    // XP制度の移行: 旧「累計100*(Lv-1)^2」から「60XPで1レベル」へ。
-    // 旧レベルと、そのレベル内での進み具合の割合を保って換算し、レベルが下がらないようにする。
+    // XP制度の移行: 旧制度からレベル帯ごとの必要XP（Lv1〜3:20、Lv4〜10:30、
+    // Lv11〜20:45、Lv21以降:60）へ。現在のレベルとレベル内のXP（端数）を
+    // 保って累計XPを換算し、レベル・SPが下がらないようにする。
     if (!result.game.skills || typeof result.game.skills !== "object" || Array.isArray(result.game.skills)) {
       result.game.skills = {};
     }
@@ -97,18 +98,30 @@ function loadState() {
     result.game.skillRefundNotice = !!result.game.skillRefundNotice;
     result.game.skillNotice = typeof result.game.skillNotice === "string" ? result.game.skillNotice : "";
     // 注意: デフォルト値とマージ済みのため、旧データ判定は元のJSON側の値で行う
-    if (!parsed.game || parsed.game.xpScheme !== 2) {
+    if (!parsed.game || parsed.game.xpScheme !== 3) {
       const oldXp = Math.max(0, Number(result.game.xp) || 0);
-      const oldLevel = Math.floor(Math.sqrt(oldXp / 100)) + 1;
-      const oldBase = 100 * (oldLevel - 1) * (oldLevel - 1);
-      const oldNext = 100 * oldLevel * oldLevel;
-      const frac = oldNext > oldBase ? (oldXp - oldBase) / (oldNext - oldBase) : 0;
-      let newXp = (oldLevel - 1) * 60 + Math.floor(frac * 60);
-      const keepLevel = Math.max(oldLevel, Number(result.game.maxLevel) || 1);
-      newXp = Math.max(newXp, (keepLevel - 1) * 60);
+      let oldLevel;
+      let oldInLevel;
+      if (parsed.game && parsed.game.xpScheme === 2) {
+        // 旧「60XPで1レベル固定」: 現在のレベルとレベル内のXPをそのまま保持する。
+        // 端数が新モデルの必要量を超える場合は、その分だけ自然にレベルが進む。
+        oldLevel = Math.floor(oldXp / 60) + 1;
+        oldInLevel = oldXp - (oldLevel - 1) * 60;
+      } else {
+        // 旧「累計100*(Lv-1)^2」: まず従来どおり旧レベルとレベル内の進み具合の
+        // 割合を60XP換算し、それをレベル内のXPとして保持する。
+        oldLevel = Math.floor(Math.sqrt(oldXp / 100)) + 1;
+        const oldBase = 100 * (oldLevel - 1) * (oldLevel - 1);
+        const oldNext = 100 * oldLevel * oldLevel;
+        const frac = oldNext > oldBase ? (oldXp - oldBase) / (oldNext - oldBase) : 0;
+        oldInLevel = Math.floor(frac * 60);
+      }
+      let newXp = xpBaseForLevel(oldLevel) + oldInLevel;
+      const keepLevel = Math.max(oldLevel, Math.floor(Number(result.game.maxLevel)) || 1);
+      newXp = Math.max(newXp, xpBaseForLevel(keepLevel));
       result.game.xp = newXp;
       result.game.maxLevel = keepLevel;
-      result.game.xpScheme = 2;
+      result.game.xpScheme = 3;
       migrationApplied = true;
     } else {
       result.game.xp = Math.max(0, Number(result.game.xp) || 0);
@@ -732,14 +745,36 @@ const DAILY_CANDIDATES = [
   ["d42", "300km進む", 30, "distanceToday", 300],
 ].map(([id, title, xp, type, target]) => ({ id, title, xp, type, target }));
 
-const XP_PER_LEVEL = 60;
+/* レベルアップ必要XP（そのレベルから次のレベルまで）:
+   Lv1〜3:20XP、Lv4〜10:30XP、Lv11〜20:45XP、Lv21以降:60XP。
+   game.xp は累計XPで、レベルは累計から逆算する。 */
+function xpRequiredForLevel(level) {
+  const lv = Math.max(1, Math.floor(Number(level)) || 1);
+  if (lv <= 3) return 20;
+  if (lv <= 10) return 30;
+  if (lv <= 20) return 45;
+  return 60;
+}
+/* そのレベルに到達するのに必要な累計XP */
+function xpBaseForLevel(level) {
+  const steps = Math.max(0, (Math.floor(Number(level)) || 1) - 1);
+  return Math.min(steps, 3) * 20
+    + Math.min(Math.max(steps - 3, 0), 7) * 30
+    + Math.min(Math.max(steps - 10, 0), 10) * 45
+    + Math.max(steps - 20, 0) * 60;
+}
 function levelInfo(xp) {
-  // 60XPで1レベル固定
   const safeXp = Math.max(0, Number(xp) || 0);
-  const level = Math.floor(safeXp / XP_PER_LEVEL) + 1;
-  const base = (level - 1) * XP_PER_LEVEL;
-  const next = level * XP_PER_LEVEL;
-  return { level, base, next, inLevel: safeXp - base, progress: (safeXp - base) / XP_PER_LEVEL };
+  // 累計の区切り: Lv4到達=60XP、Lv11到達=270XP、Lv21到達=720XP
+  let level;
+  if (safeXp < 60) level = Math.floor(safeXp / 20) + 1;
+  else if (safeXp < 270) level = 4 + Math.floor((safeXp - 60) / 30);
+  else if (safeXp < 720) level = 11 + Math.floor((safeXp - 270) / 45);
+  else level = 21 + Math.floor((safeXp - 720) / 60);
+  const base = xpBaseForLevel(level);
+  const required = xpRequiredForLevel(level);
+  const next = base + required;
+  return { level, base, next, required, inLevel: safeXp - base, progress: (safeXp - base) / required };
 }
 /* 日付をシードにした決定的ランダム選出（同じ日は再読み込みしても同じ。
    選出数は基本3つ、デイリー増加スキルで最大5つまで増える） */
@@ -904,8 +939,10 @@ function showCelebration() {
   pendingCelebration = null;
   document.getElementById("celebrationEmoji").innerHTML = celebrationArtSvg("star");
   document.getElementById("celebrationTitle").textContent = `レベルアップ！ Lv.${toLevel}`;
+  const info = levelInfo(state.game.xp);
   document.getElementById("celebrationBody").innerHTML =
     `<p class="celebration-sp">所有スキルポイント：<strong>${availableSp()} SP</strong></p>` +
+    `<p class="note">次のレベル（Lv.${info.level + 1}）まで あと ${fmtXp(info.next - state.game.xp)} XP</p>` +
     (items.length
       ? `<ul>${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`
       : `<p class="note">この調子で続けましょう！</p>`);
@@ -944,9 +981,10 @@ function renderGame() {
   spBadge.textContent = `SP ${sp}`;
   spBadge.classList.toggle("zero", sp <= 0); // 所有SPは常時表示、未使用があるときだけ強調
   document.getElementById("xpBar").style.width = `${pct}%`;
+  document.getElementById("xpBarWrap").setAttribute("aria-valuemax", String(info.required));
   document.getElementById("xpBarWrap").setAttribute("aria-valuenow", String(Math.round(info.inLevel)));
   document.getElementById("xpLabel").textContent =
-    `${fmtXp(info.inLevel)} / ${XP_PER_LEVEL} XP`;
+    `${fmtXp(info.inLevel)} / ${info.required} XP`;
   const today = todayStr();
   const doneCount = dailyTasksFor(today).filter((t) => isTaskDone(today, t.id)).length;
   document.getElementById("dailyCount").textContent = `${doneCount}/${dailyTasksFor(today).length}`;
@@ -973,7 +1011,7 @@ function renderSkillTree() {
   document.getElementById("skillSummary").innerHTML =
     `<span class="level-pill">Lv.${info.level}</span>` +
     `<span class="skill-xp-wrap"><span class="xp-bar"><span class="xp-fill" style="width:${Math.round(info.progress * 100)}%"></span></span>` +
-    `<span class="skill-xp-text">${fmtXp(info.inLevel)} / ${XP_PER_LEVEL} XP（次のレベルまで あと ${fmtXp(info.next - state.game.xp)} XP）</span></span>` +
+    `<span class="skill-xp-text">${fmtXp(info.inLevel)} / ${info.required} XP（次のレベルまで あと ${fmtXp(info.next - state.game.xp)} XP）</span></span>` +
     "";
   // ステータスパネルは3値のみ: 速度(km/分)・経験値(XP/分)・ブースト(×、1段階あたり)。
   // 速度・経験値は基礎値（ブースト／連続倍率／条件ユニークを含まない）。
