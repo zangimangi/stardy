@@ -537,7 +537,7 @@ function loadBgThemeImages() {
   if (bgThemeImagesRequested || window.BG_THEME_IMAGES) return;
   bgThemeImagesRequested = true;
   const script = document.createElement("script");
-  script.src = "bg-themes.js?v=32";
+  script.src = "bg-themes.js?v=33";
   script.onload = () => {
     if (window.UI_TEXTURES) {
       document.body.style.setProperty("--panel-texture", `url("${window.UI_TEXTURES.panel}")`);
