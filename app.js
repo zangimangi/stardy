@@ -1116,18 +1116,74 @@ function closeSkillPopup() {
   skillPopupOpen = false;
   document.getElementById("skillPopup").classList.add("hidden");
 }
+/* 次レベルで増える数値の強調表示（ターミナルグリーン＋太字） */
+function nextVal(text) { return `<strong class="skill-next-value">${text}</strong>`; }
 function skillSpeedText(skill, rank) {
   if (skill.id === "base-speed") {
     const cur = (1 + 0.01 * rank).toFixed(2);
-    return rank >= skill.maxRank ? `×${cur}` : `×${cur} → ×${(1 + 0.01 * (rank + 1)).toFixed(2)}`;
+    return rank >= skill.maxRank ? `×${cur}（最大）`
+      : `×${cur} → ${nextVal(`×${(1 + 0.01 * (rank + 1)).toFixed(2)}`)}`;
   }
   const factor = SPEED_FACTORS[skill.id];
   if (!factor) return "変化なし";
   const fmt = (v) => `×${v < 1.1 ? v.toFixed(3) : v.toFixed(2)}`;
   const cur = Math.pow(factor, rank / skill.maxRank);
-  if (rank >= skill.maxRank) return `このスキルで ${fmt(cur)}`;
+  if (rank >= skill.maxRank) return `このスキルで ${fmt(cur)}（最大）`;
   const next = Math.pow(factor, (rank + 1) / skill.maxRank);
-  return `このスキルで ${fmt(cur)} → ${fmt(next)}`;
+  return `このスキルで ${fmt(cur)} → ${nextVal(fmt(next))}`;
+}
+/* スキル自身の効果値 [ラベル, 数値]（ランクに応じた現在値）。
+   基礎スピードのみのスキルは null。数値は skillEffects() の計算式と一致させること。 */
+function skillEffectValue(skill, rank) {
+  const pct = (per) => `+${(per * rank).toFixed(per * rank % 1 ? 2 : 0).replace(/0+$/, "").replace(/\.$/, "")}%`;
+  const boost = (per) => `+${(per * rank).toFixed(2).replace(/0+$/, "").replace(/\.$/, "")}%`;
+  const table = {
+    "base-xp-1": ["経験値", pct(0.2)], "base-side-xp-1": ["経験値", pct(0.2)],
+    "base-side-xp-2": ["経験値", pct(0.2)], "base-side-xp-3": ["経験値", pct(0.4)],
+    "base-xp-resonance": ["経験値", pct(2)],
+    "base-unique-xp": ["すべての経験値", pct(3)],
+    "base-unique-xp-2": ["すべての経験値", pct(3)],
+    "con-unique-xp": ["すべての経験値", pct(3)],
+    "base-daily-plus": ["デイリー", `${3 + rank}つ`],
+    "ses-daily-plus": ["デイリー", `+${rank}つ`],
+    "base-arrival": ["到達時 経験値", `+${10 * rank}`],
+    "con-arrival": ["到達時 経験値", `+${10 * rank}`],
+    "ses-repeat-1": ["2回目以降の経験値", pct(0.6)],
+    "ses-repeat-2": ["2回目以降の経験値", pct(0.6)],
+    "ses-repeat-3": ["2回目以降の経験値", pct(0.8)],
+    "ses-first": ["最初の経験値", pct(0.6)],
+    "ses-cycle-1": ["サイクルごと 経験値", `${pct(0.2)}（上限${pct(1)}）`],
+    "ses-cycle-2": ["サイクルごと 経験値", `${pct(0.2)}（上限${pct(1)}）`],
+    "ses-flat-1": ["記録ごと 経験値", `+${(0.2 * rank).toFixed(1).replace(/\.0$/, "")}`],
+    "ses-flat-2": ["記録ごと 経験値", `+${(0.2 * rank).toFixed(1).replace(/\.0$/, "")}`],
+    "ses-daily-xp": ["デイリーの経験値", pct(5)],
+    "con-daily-xp": ["デイリーの経験値", pct(5)],
+    "ses-repeat-dist": ["2回目以降の距離", pct(6)],
+    "ses-cycle-dist": ["サイクルごと 距離", pct(2)],
+    "ses-third": ["3回目以降の経験値", pct(5)],
+    "ses-tags": ["タグ2種類で経験値", pct(5)],
+    "ses-weekend": ["土日の経験値", pct(5)],
+    "ses-final": ["2回目以降", `経験値${pct(5)}・距離${pct(20)}`],
+    "con-dawn": ["朝・夜の経験値", pct(1)],
+    "con-streak-1": ["1段階あたり", boost(0.04)], "con-streak-2": ["1段階あたり", boost(0.04)],
+    "con-side-streak": ["1段階あたり", boost(0.04)],
+    "con-long-25": ["1段階あたり", boost(0.06)], "con-streak-3": ["1段階あたり", boost(0.06)],
+    "con-long-25-plus": ["1段階あたり", boost(0.06)],
+    "con-long-50": ["1段階あたり", boost(0.08)], "con-streak-dist": ["1段階あたり", boost(0.08)],
+    "con-long-90": ["1段階あたり", boost(0.08)],
+    "con-streak-cap": ["1段階あたり", boost(0.3)], "con-final": ["1段階あたり", boost(0.3)],
+    "con-weekly": ["1段階あたり", boost(0.2)],
+    "con-interval": ["間隔", `${(5 - 0.2 * rank).toFixed(1).replace(/\.0$/, "")}分ごと`],
+    "con-interval-plus": ["間隔", `${4 - rank}分ごと`],
+  };
+  return table[skill.id] || null;
+}
+function skillEffectText(skill, rank) {
+  const cur = skillEffectValue(skill, rank);
+  if (!cur) return "";
+  if (rank >= skill.maxRank) return `${cur[0]} ${cur[1]}（最大）`;
+  const next = skillEffectValue(skill, rank + 1);
+  return `${cur[0]} ${cur[1]} → ${nextVal(next[1])}`;
 }
 function renderSkillDetail() {
   const popup = document.getElementById("skillPopup");
@@ -1143,7 +1199,7 @@ function renderSkillDetail() {
     : "";
   const levelText = rank >= skill.maxRank
     ? `Lv.${rank}/${skill.maxRank}（最大）`
-    : `Lv.${rank}/${skill.maxRank} → 次は Lv.${rank + 1}`;
+    : `Lv.${rank}/${skill.maxRank} → 次は ${nextVal(`Lv.${rank + 1}`)}`;
   const prereqText = skill.requires.length
     ? skill.requires.map((req) => `${SKILL_BY_ID[req.id].name} Lv.${req.rank}`).join("＋")
     : "なし";
@@ -1156,6 +1212,7 @@ function renderSkillDetail() {
     <p class="skill-detail-desc">${esc(skill.desc)}</p>
     <dl class="skill-popup-meta">
       <div><dt>レベル</dt><dd>${levelText}</dd></div>
+      ${skillEffectValue(skill, rank) !== null ? `<div><dt>効果</dt><dd>${skillEffectText(skill, rank)}</dd></div>` : ""}
       ${skill.id === "base-speed" || SPEED_FACTORS[skill.id] ? `<div><dt>基礎スピード</dt><dd>${skillSpeedText(skill, rank)}</dd></div>` : ""}
       ${skill.requires.length ? `<div><dt>前提</dt><dd>${esc(prereqText)}</dd></div>` : ""}
     </dl>

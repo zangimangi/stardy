@@ -3429,3 +3429,6 @@ body::before {
 .skill-popup-meta > div { display: grid; grid-template-columns: 6.5em 1fr; gap: 10px; align-items: baseline; }
 .skill-popup-meta dt { white-space: nowrap; }
 .skill-popup-meta dd { margin: 0; }
+
+/* 次レベルで増える数値の強調 */
+.skill-next-value { color: var(--ok); font-weight: 800; font-size: 1.08em; }
