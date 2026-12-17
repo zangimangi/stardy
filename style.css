@@ -3534,3 +3534,51 @@ body::before {
 .route-row.dim { filter: saturate(.18); opacity: .72; }
 .route-row.upcoming .route-info { border-left-color: var(--border); }
 .route-row.upcoming .route-name { color: var(--muted); }
+
+/* ============================================================
+   v47: スキルツリー2本化（基礎性能／ブースト性能）
+   ステータス3値（速度・経験値・ブースト）＋ブースト詳細
+   ============================================================ */
+.skill-status { grid-template-columns: repeat(3, 1fr); }
+.skill-perf-item:nth-child(1)::before { content: "SPEED"; }
+.skill-perf-item:nth-child(2)::before { content: "XP RATE"; }
+.skill-perf-item:nth-child(3)::before { content: "BOOST"; }
+.skill-perf-item:nth-child(3) .skill-perf-val { font-size: 1.35rem; }
+.skill-perf-item { align-content: start; }
+.skill-perf-unit { font-size: .72rem; color: var(--muted); margin-left: 3px; letter-spacing: .04em; }
+.skill-perf-sub { font-size: .72rem; color: var(--muted); letter-spacing: .06em; line-height: 1.35; }
+button.skill-perf-boost {
+  font: inherit; color: var(--text); cursor: pointer; text-align: center;
+  border-color: var(--border-strong);
+}
+button.skill-perf-boost:hover { border-color: var(--caution); }
+button.skill-perf-boost:active { transform: translateY(1px); }
+button.skill-perf-boost .skill-perf-sub { color: var(--caution); }
+.git-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.git-column-head {
+  display: flex; align-items: baseline; justify-content: center; gap: 10px;
+  color: var(--branch);
+}
+.git-column-code {
+  font-family: var(--font-mono); font-size: .68rem; letter-spacing: .3em; color: var(--muted);
+}
+.skill-unique-badge.final { border-color: var(--ok); color: var(--ok); }
+.boost-popup-card { max-width: 520px; max-height: 86dvh; overflow-y: auto; }
+.boost-meta { margin-bottom: 10px; }
+.boost-head {
+  font-size: .86rem; letter-spacing: .14em; color: var(--caution);
+  margin: 14px 0 4px; font-family: var(--font-label);
+}
+.boost-note { font-size: .88rem; line-height: 1.65; color: var(--text); margin: 4px 0; }
+.boost-examples { margin: 4px 0; padding-left: 1.2em; font-size: .88rem; line-height: 1.7; font-family: var(--font-mono); }
+@media (max-width: 720px) {
+  .skill-status { grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px; }
+  .skill-perf-val { font-size: 1.05rem; overflow-wrap: anywhere; }
+  .skill-perf-key { font-size: .72rem; letter-spacing: .08em; }
+  .skill-perf-sub { font-size: .64rem; }
+  .git-column-head { font-size: .82rem; gap: 6px; }
+  .git-column-code { display: none; }
+  .git-row { padding-left: 46px; }
+  .git-row.side { padding-left: 62px; }
+  .git-row-name { font-size: .82rem; }
+}

@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stardy">
-  <link rel="stylesheet" href="style.css?v=46">
+  <link rel="stylesheet" href="style.css?v=47">
 </head>
 <body>
   <div id="windowTarget" class="window-target" aria-hidden="true"></div>
@@ -238,6 +238,12 @@
             <div id="skillPopupBody"></div>
           </div>
         </div>
+        <div id="boostPopup" class="skill-popup-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="boostPopupTitle">
+          <div class="skill-popup-card boost-popup-card">
+            <button type="button" id="boostPopupClose" class="modal-close skill-popup-close" aria-label="閉じる">✕</button>
+            <div id="boostPopupBody"></div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -254,6 +260,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=46"></script>
+  <script src="app.js?v=47"></script>
 </body>
 </html>
