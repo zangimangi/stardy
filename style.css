@@ -1809,3 +1809,36 @@ html::before {
 @media (prefers-reduced-motion: reduce) {
   body::before, html::before { animation: none; }
 }
+
+/* 生成フォトリアルテクスチャ: 金属パネル＋コンソール */
+.panel, .modal-card, .skill-popup-card, .player-card {
+  background-image:
+    linear-gradient(168deg, rgba(24,29,38,.62), rgba(16,20,28,.78) 60%, rgba(26,32,42,.66)),
+    var(--panel-texture, linear-gradient(168deg, #565e6c, #2b313c));
+  background-size: cover, cover;
+  background-position: center, center;
+}
+.tabs {
+  background-image:
+    linear-gradient(180deg, rgba(20,25,34,.72), rgba(14,18,26,.86)),
+    var(--console-texture, linear-gradient(180deg, #3d4451, #1b202a));
+  background-size: cover, cover;
+  background-position: center, center 30%;
+}
+.wrap::after {
+  /* 画面下部のコンソール（スイッチ盤）ストリップ */
+  content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 56px; z-index: 2;
+  pointer-events: none;
+  background-image:
+    linear-gradient(180deg, rgba(10,13,19,.25), rgba(8,10,15,.55)),
+    var(--console-texture, linear-gradient(180deg, #3d4451, #1b202a));
+  background-size: cover, cover;
+  background-position: center, center 68%;
+  border-top: 2px solid #7a828f;
+  box-shadow: 0 -12px 28px rgba(0,0,0,.65), inset 0 1px 0 rgba(240,244,250,.35);
+}
+.wrap { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+@media (max-width: 720px) {
+  .wrap::after { height: 42px; }
+  .wrap { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+}

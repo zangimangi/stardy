@@ -513,8 +513,14 @@ function loadBgThemeImages() {
   if (bgThemeImagesRequested || window.BG_THEME_IMAGES) return;
   bgThemeImagesRequested = true;
   const script = document.createElement("script");
-  script.src = "bg-themes.js?v=28";
-  script.onload = () => { applyBgTheme(); renderBgThemes(); };
+  script.src = "bg-themes.js?v=29";
+  script.onload = () => {
+    if (window.UI_TEXTURES) {
+      document.body.style.setProperty("--panel-texture", `url("${window.UI_TEXTURES.panel}")`);
+      document.body.style.setProperty("--console-texture", `url("${window.UI_TEXTURES.console}")`);
+    }
+    applyBgTheme(); renderBgThemes();
+  };
   document.head.appendChild(script);
 }
 if ("requestIdleCallback" in window) requestIdleCallback(loadBgThemeImages, { timeout: 2500 });
