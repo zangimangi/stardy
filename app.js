@@ -1465,9 +1465,6 @@ function renderTimer() {
   const ratio = timer.phaseTotalSec > 0 ? remaining / timer.phaseTotalSec : 0;
   ring.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
   ring.classList.toggle("break", timer.phase === "break");
-  document.getElementById("sessionLabel").textContent =
-    `このセッションの集中 ${formatDuration(sessionFocusTotal())}` +
-    (timer.cycles > 0 ? `（${timer.cycles}サイクル完了）` : "");
   document.getElementById("startPauseBtn").textContent = timer.running ? "一時停止" : (timer.started ? "再開" : "スタート");
   document.getElementById("finishBtn").disabled = !timer.started;
   document.title = timer.running
