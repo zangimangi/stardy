@@ -639,7 +639,7 @@ function routeTrackHtml(visible, cur, next, dist, frac, span, isFull = false) {
       : "";
     const progressBar = isNext
       ? `<span class="route-progress"><span class="route-progress-fill" style="width:${(frac * 100).toFixed(1)}%"></span></span>
-         <span class="route-progress-text">${esc(cur.name)}→${esc(p.name)} 進行 ${Math.floor(frac * 100)}%（${fmtKm(Math.max(0, dist - cur.km))} / ${fmtKm(span)}）</span>`
+         <span class="route-progress-text">進行 ${Math.floor(frac * 100)}%（${fmtKm(Math.max(0, dist - cur.km))} / ${fmtKm(span)}）</span>`
       : "";
     return `<div class="route-row ${cls}" data-place="${p.id}">
       <span class="route-node">${routeOrbHtml(p, isNext || isCur ? "big" : "")}${isNext ? `<span class="route-pulse" aria-hidden="true"></span>` : ""}</span>
