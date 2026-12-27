@@ -1,6 +1,6 @@
 "use strict";
 
-/* Stardy 統合版（v67）
+/* Stardy 統合版（v68）
    - ポモドーロタイマー＋記録。EARTH→NEPTUNE の航路を進む（倍率なし）。到達判定は累計集中時間ベース、表示距離は実距離 km のみ（区間進捗は時間割合を実距離区間に線形割当）
    - タグは基本タグ（勉強/読書/作業/運動・固定）と自作タグの2層制。開始前にタイマー画面のプルダウンで選択でき、基本タグは追加入力欄もタイマー画面に出る
    - セッション終了後の自動切替は設定でON/OFFできる（既定ON）
@@ -736,12 +736,12 @@ let graphTipTimer = null;
 /* 内訳ポップアップはグラフ内（.chart-plot）の絶対配置で、触れた日の点の近くに出す。
    anchor = {xPct: 日の列の中心位置（%）, yPx: その日の最大値の点の縦位置（px）}。
    端でははみ出さないよう横方向を反転し、点が上端に近いときは点の下に出す */
-function showGraphTooltip(map, anchor) {
+function showGraphTooltip(map, anchor, dateLabel) {
   const tip = document.getElementById("graphTooltip");
   if (graphTipTimer) { clearTimeout(graphTipTimer); graphTipTimer = null; }
   if (!tip) return;
   if (!map || map.size === 0) { tip.classList.add("hidden"); return; }
-  tip.innerHTML = [...map.entries()].map(([tagId, sec]) =>
+  tip.innerHTML = (dateLabel ? `<span class="tip-row tip-date">${esc(dateLabel)}</span>` : "") + [...map.entries()].map(([tagId, sec]) =>
     `<span class="tip-row"><span class="tag-dot" style="background:${tagById(tagId).color}"></span>${esc(tagById(tagId).name)} ${formatDuration(sec)}</span>`).join("");
   if (anchor) {
     const tx = anchor.xPct < 18 ? "-4px" : anchor.xPct > 82 ? "calc(-100% + 4px)" : "-50%";
@@ -788,11 +788,16 @@ function renderCharts(y, m, recs, filterVal) {
   };
   area.querySelectorAll(".chart-col").forEach((btn) => {
     const day = Number(btn.dataset.day);
-    btn.addEventListener("mouseenter", () => showGraphTooltip(byDay.get(day), anchorFor(day)));
+    const dateLabel = `${m + 1}月${day}日`;
+    btn.addEventListener("mouseenter", () => showGraphTooltip(byDay.get(day), anchorFor(day), dateLabel));
+    /* タッチ操作ではホバーが効かないため、touchstart でも明示的にポップアップを出す。
+       preventDefault はしないので、続く click で日別詳細の切替も従来どおり成立し、
+       click 側の表示で3秒タイマーが数え直される */
+    btn.addEventListener("touchstart", () => showGraphTooltip(byDay.get(day), anchorFor(day), dateLabel), { passive: true });
     btn.addEventListener("click", () => {
       selectedDay = fmtDate(new Date(y, m, day));
       renderDayDetail();
-      showGraphTooltip(byDay.get(day), anchorFor(day));
+      showGraphTooltip(byDay.get(day), anchorFor(day), dateLabel);
     });
   });
   document.getElementById("tagLegend").innerHTML = orderedKeys
