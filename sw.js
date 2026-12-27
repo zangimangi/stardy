@@ -1,12 +1,14 @@
 // 資産を更新したら CACHE のバージョンと index.html の ?v= を上げること
-const CACHE = "study-quest-v62";
+const CACHE = "study-quest-v63";
 const ASSETS = [
   "./",
   "index.html",
-  "style.css?v=62",
-  "app.js?v=62",
+  "style.css?v=63",
+  "app.js?v=63",
   "manifest.webmanifest",
-  "icon.svg",
+  "icon-180.png",
+  "icon-192.png",
+  "icon-512.png",
 ];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
