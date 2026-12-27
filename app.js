@@ -1,6 +1,6 @@
 "use strict";
 
-/* Stardy 統合版（v66）
+/* Stardy 統合版（v67）
    - ポモドーロタイマー＋記録。EARTH→NEPTUNE の航路を進む（倍率なし）。到達判定は累計集中時間ベース、表示距離は実距離 km のみ（区間進捗は時間割合を実距離区間に線形割当）
    - タグは基本タグ（勉強/読書/作業/運動・固定）と自作タグの2層制。開始前にタイマー画面のプルダウンで選択でき、基本タグは追加入力欄もタイマー画面に出る
    - セッション終了後の自動切替は設定でON/OFFできる（既定ON）
@@ -671,9 +671,9 @@ function renderStats() {
   const days = new Set(recs.map((r) => r.date)).size;
   const avg = days ? totalSec / days : 0;
   document.getElementById("monthSummary").innerHTML = [
-    ["月合計", formatDuration(totalSec)],
-    ["集中した日", `${days}日`],
-    ["平均", formatDuration(avg)],
+    ["合計時間", formatDuration(totalSec)],
+    ["合計日数", `${days}日`],
+    ["平均時間", formatDuration(avg)],
   ].map(([k, v]) => `<div class="summary-item"><span class="summary-value">${v}</span><span class="summary-label">${k}</span></div>`).join("");
 
   const filter = document.getElementById("statsTagFilter");
@@ -703,22 +703,24 @@ function renderStats() {
   renderCalendar(y, m, filtered);
   renderDayDetail();
 }
+/* グラフのY軸スケール。データがない月でも軸と目盛りラベルを描くため、最大値が0なら30分を仮の上限にする */
+const EMPTY_AXIS_MAX_SEC = 1800;
+function chartAxisMax(maxSec) { return maxSec > 0 ? maxSec : EMPTY_AXIS_MAX_SEC; }
 /* 複合折れ線グラフ（SVG）。seriesList は {series, color} の配列で、タグごとの線を1つのグラフに重ねる。塗りつぶしはしない */
-function multiLineChartSvg(seriesList, maxSec, daysInMonth) {
+function multiLineChartSvg(seriesList, axisMax, daysInMonth) {
   const W = daysInMonth * 10, H = 100, base = H - 4;
   const x = (i) => (i + 0.5) * 10;
-  const y = (sec) => (maxSec > 0 ? base - (sec / maxSec) * (H - 10) : base);
+  const y = (sec) => base - (sec / axisMax) * (H - 10);
   let inner = `<line x1="0" y1="${base}" x2="${W}" y2="${base}" stroke="#29343a" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
-  if (maxSec > 0) {
-    for (const { series, color } of seriesList) {
-      const pts = series.map((s, i) => `${x(i)},${y(s).toFixed(1)}`).join(" ");
-      inner += `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>`;
-    }
+  for (const { series, color } of seriesList) {
+    const pts = series.map((s, i) => `${x(i)},${y(s).toFixed(1)}`).join(" ");
+    inner += `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>`;
   }
   return `<svg class="line-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${inner}</svg>`;
 }
 function chartBlockHtml(seriesList, maxSec, daysInMonth) {
-  const yAxis = maxSec <= 0 ? "" : [1, 0.5, 0].map((f) => `<span>${fmtNum((maxSec / 60) * f)}分</span>`).join("");
+  const axisMax = chartAxisMax(maxSec);
+  const yAxis = [1, 0.5, 0].map((f) => `<span>${fmtNum((axisMax / 60) * f)}分</span>`).join("");
   const cols = Array.from({ length: daysInMonth }, (_, i) =>
     `<button type="button" class="chart-col" data-day="${i + 1}" aria-label="${i + 1}日"></button>`).join("");
   const labels = [5, 10, 15, 20, 25, 30].filter((d) => d <= daysInMonth)
@@ -726,17 +728,28 @@ function chartBlockHtml(seriesList, maxSec, daysInMonth) {
   return `<div class="chart-block">
     <div class="graph-frame">
       <div class="graph-yaxis" aria-hidden="true">${yAxis}</div>
-      <div class="chart-plot">${multiLineChartSvg(seriesList, maxSec, daysInMonth)}<div class="chart-cols">${cols}</div><div class="chart-xlabels">${labels}</div></div>
+      <div class="chart-plot">${multiLineChartSvg(seriesList, axisMax, daysInMonth)}<div class="chart-cols">${cols}</div><div class="chart-xlabels">${labels}</div><div id="graphTooltip" class="graph-tooltip hidden"></div></div>
     </div>
   </div>`;
 }
 let graphTipTimer = null;
-function showGraphTooltip(map) {
+/* 内訳ポップアップはグラフ内（.chart-plot）の絶対配置で、触れた日の点の近くに出す。
+   anchor = {xPct: 日の列の中心位置（%）, yPx: その日の最大値の点の縦位置（px）}。
+   端でははみ出さないよう横方向を反転し、点が上端に近いときは点の下に出す */
+function showGraphTooltip(map, anchor) {
   const tip = document.getElementById("graphTooltip");
   if (graphTipTimer) { clearTimeout(graphTipTimer); graphTipTimer = null; }
+  if (!tip) return;
   if (!map || map.size === 0) { tip.classList.add("hidden"); return; }
   tip.innerHTML = [...map.entries()].map(([tagId, sec]) =>
     `<span class="tip-row"><span class="tag-dot" style="background:${tagById(tagId).color}"></span>${esc(tagById(tagId).name)} ${formatDuration(sec)}</span>`).join("");
+  if (anchor) {
+    const tx = anchor.xPct < 18 ? "-4px" : anchor.xPct > 82 ? "calc(-100% + 4px)" : "-50%";
+    const ty = anchor.yPx < 64 ? "12px" : "calc(-100% - 8px)";
+    tip.style.left = `${anchor.xPct}%`;
+    tip.style.top = `${anchor.yPx}px`;
+    tip.style.transform = `translate(${tx}, ${ty})`;
+  }
   tip.classList.remove("hidden");
   graphTipTimer = setTimeout(() => { tip.classList.add("hidden"); graphTipTimer = null; }, 3000);
 }
@@ -765,13 +778,21 @@ function renderCharts(y, m, recs, filterVal) {
   const seriesList = orderedKeys.map((key) => ({ series: groups.get(key), color: tagById(key).color }));
   const area = document.getElementById("tagCharts");
   area.innerHTML = chartBlockHtml(seriesList, maxSec, daysInMonth);
+  /* ポップアップのアンカー: x は日の列の中心（%）、y はその日の最大値の点の位置。
+     SVG は viewBox 高さ100 を 132px で描くため、y座標は 1.32 倍して px に直す */
+  const axisMax = chartAxisMax(maxSec);
+  const anchorFor = (day) => {
+    const map = byDay.get(day);
+    const dayMax = map ? Math.max(...map.values()) : 0;
+    return { xPct: ((day - 0.5) / daysInMonth) * 100, yPx: (96 - (dayMax / axisMax) * 90) * 1.32 };
+  };
   area.querySelectorAll(".chart-col").forEach((btn) => {
     const day = Number(btn.dataset.day);
-    btn.addEventListener("mouseenter", () => showGraphTooltip(byDay.get(day)));
+    btn.addEventListener("mouseenter", () => showGraphTooltip(byDay.get(day), anchorFor(day)));
     btn.addEventListener("click", () => {
       selectedDay = fmtDate(new Date(y, m, day));
       renderDayDetail();
-      showGraphTooltip(byDay.get(day));
+      showGraphTooltip(byDay.get(day), anchorFor(day));
     });
   });
   document.getElementById("tagLegend").innerHTML = orderedKeys

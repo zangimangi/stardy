@@ -1237,16 +1237,17 @@ input, select, textarea { font-size: 16px; }
 .time-label { font-size: clamp(38px, 11vw, 52px); font-weight: 700; letter-spacing: 0.04em; }
 .timer-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 4px; width: 100%; }
 .timer-actions .btn { flex: 1; max-width: 160px; }
-.wake-row {
-  width: 100%; max-width: 420px; margin: 2px auto 0;
-  font-size: 14px; color: var(--muted);
+/* タイマー画面のボタンは1行に並べ、縦をコンパクトにする（モーダル内の .timer-actions には適用しない） */
+.timer-main .timer-actions { flex-wrap: nowrap; gap: 8px; }
+.timer-main .timer-actions .btn {
+  flex: 1 1 0; max-width: none; min-width: 0;
+  padding: 8px 4px; min-height: 42px; font-size: 14px; white-space: nowrap;
 }
-.wake-row input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--accent); flex: none; }
 
 /* ---------- 統計 ---------- */
 .month-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .month-nav h2 { margin: 0; }
-.month-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0 4px; }
+.month-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 4px; }
 .summary-item { background: var(--surface-2); border: 1px solid var(--border); padding: 8px 4px; text-align: center; }
 .summary-value { display: block; font-size: 15px; font-weight: 700; }
 .summary-label { display: block; font-size: 11px; color: var(--muted); }
@@ -1264,8 +1265,15 @@ input, select, textarea { font-size: 16px; }
 .chart-col { flex: 1; background: none; border: none; padding: 0; cursor: pointer; min-width: 0; }
 .chart-xlabels { position: absolute; top: 134px; left: 0; right: 0; height: 16px; }
 .chart-xlabel { position: absolute; transform: translateX(-50%); font-size: 9px; color: var(--muted); line-height: 16px; }
-.graph-tooltip { background: var(--surface-2); border: 1px solid var(--border); padding: 8px 10px; margin-top: 8px; font-size: 13px; }
-.tip-row { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; }
+/* 内訳ポップアップ: グラフ内（.chart-plot）の絶対配置で点の近くに出す。位置と反転は JS が transform で決める */
+.graph-tooltip {
+  position: absolute; z-index: 5; pointer-events: none;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px;
+  box-shadow: var(--shadow);
+  padding: 8px 10px; font-size: 13px; white-space: nowrap; max-width: calc(100% - 8px);
+}
+.tip-row { display: flex; align-items: center; gap: 5px; }
+.tip-row + .tip-row { margin-top: 2px; }
 .tag-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
 .legend-item { display: inline-flex; align-items: center; gap: 5px; }
 .tag-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
@@ -1322,7 +1330,26 @@ input, select, textarea { font-size: 16px; }
 .tag-form input[type="text"] { flex: 1; min-width: 140px; padding: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; min-height: 44px; }
 .tag-form input[type="color"] { width: 44px; height: 44px; padding: 2px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; }
 .switch-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; }
-.switch-row input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--accent); }
+/* 設定のチェックボックスは全てトグルスイッチで統一する */
+.switch-row input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none;
+  width: 52px; height: 30px; flex: none; margin: 0;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+  position: relative; cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.switch-row input[type="checkbox"]::after {
+  content: ""; position: absolute; top: 2px; left: 2px;
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.switch-row input[type="checkbox"]:checked { background: var(--primary); border-color: var(--accent); }
+.switch-row input[type="checkbox"]:checked::after { transform: translateX(22px); background: var(--accent); }
+.switch-row input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .switch-row input[type="checkbox"], .switch-row input[type="checkbox"]::after { transition: none; }
+}
 .data-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .file-btn { display: inline-flex; align-items: center; cursor: pointer; }
 .version-label { margin-top: 18px; }
@@ -1362,6 +1389,11 @@ input, select, textarea { font-size: 16px; }
 }
 .tag-chip.selected { border-color: var(--accent); color: var(--accent); }
 .detail-form { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+/* タイマー画面の追加入力欄は下マージンを持たず、他の要素間と同じ間隔にする */
+.detail-form.pre-detail { margin-bottom: 0; }
+/* 読書のページ数ノート（<p>）のUAマージンが作る余分な隙間をなくし、空のときは表示しない */
+.detail-form .note { margin: 0; }
+.detail-form .note:empty { display: none; }
 .detail-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); flex: 1; }
 .detail-field input {
   padding: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px;

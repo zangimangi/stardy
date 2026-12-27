@@ -12,14 +12,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stardy">
-  <link rel="stylesheet" href="style.css?v=66">
+  <link rel="stylesheet" href="style.css?v=67">
 </head>
 <body>
   <main class="wrap">
     <header class="topbar">
       <div class="topbar-title">
         <h1>Stardy</h1>
-        <span class="app-version">0.0.2</span>
+        <span class="app-version">0.0.3</span>
       </div>
       <button type="button" id="refreshBtn" class="header-action" aria-label="更新（新しいバージョンを確認して再読み込み）">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4"/></svg>
@@ -114,11 +114,6 @@
           <button type="button" id="finishBtn" class="btn go" disabled>終了して記録</button>
           <button type="button" id="resetBtn" class="btn ghost">リセット</button>
         </div>
-
-        <label class="switch-row wake-row">
-          <span>画面スリープ防止</span>
-          <input id="wakeLockToggle" type="checkbox">
-        </label>
       </div>
     </section>
 
@@ -145,7 +140,6 @@
 
       <h3>日ごとの集中時間（月間グラフ）</h3>
       <div id="tagCharts" class="tag-charts"></div>
-      <div id="graphTooltip" class="graph-tooltip hidden"></div>
       <div id="tagLegend" class="tag-legend"></div>
 
       <h3>カレンダー</h3>
@@ -187,6 +181,10 @@
           <span>セッション終了後に自動で次へ切り替える</span>
           <input id="autoAdvanceToggle" type="checkbox" checked>
         </label>
+        <label class="switch-row">
+          <span>画面スリープ防止</span>
+          <input id="wakeLockToggle" type="checkbox">
+        </label>
       </div>
 
       <div class="settings-card">
@@ -213,7 +211,7 @@
           </label>
           <button type="button" id="wipeBtn" class="btn danger">全データを削除</button>
         </div>
-        <p class="note version-label">Stardy 統合版 0.0.2</p>
+        <p class="note version-label">Stardy 統合版 0.0.3</p>
       </div>
     </section>
 
@@ -366,6 +364,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=66"></script>
+  <script src="app.js?v=67"></script>
 </body>
 </html>
