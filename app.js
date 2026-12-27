@@ -1,6 +1,6 @@
 "use strict";
 
-/* Stardy 統合版（v65）
+/* Stardy 統合版（v66）
    - ポモドーロタイマー＋記録。EARTH→NEPTUNE の航路を進む（倍率なし）。到達判定は累計集中時間ベース、表示距離は実距離 km のみ（区間進捗は時間割合を実距離区間に線形割当）
    - タグは基本タグ（勉強/読書/作業/運動・固定）と自作タグの2層制。開始前にタイマー画面のプルダウンで選択でき、基本タグは追加入力欄もタイマー画面に出る
    - セッション終了後の自動切替は設定でON/OFFできる（既定ON）
@@ -674,7 +674,6 @@ function renderStats() {
     ["月合計", formatDuration(totalSec)],
     ["集中した日", `${days}日`],
     ["平均", formatDuration(avg)],
-    ["セッション数", `${recs.length}回`],
   ].map(([k, v]) => `<div class="summary-item"><span class="summary-value">${v}</span><span class="summary-label">${k}</span></div>`).join("");
 
   const filter = document.getElementById("statsTagFilter");
@@ -695,7 +694,7 @@ function renderStats() {
   if (filterVal === "builtin-reading") {
     cum.textContent = `読書の合計: ${formatDuration(filtered.reduce((a, r) => a + r.durationSec, 0))} ／ ${readingPagesTotal(filtered)}ページ`;
   } else if (filterVal) {
-    cum.textContent = `合計: ${formatDuration(filtered.reduce((a, r) => a + r.durationSec, 0))}（${filtered.length}回）`;
+    cum.textContent = `合計: ${formatDuration(filtered.reduce((a, r) => a + r.durationSec, 0))}`;
   } else {
     cum.textContent = "";
   }
@@ -704,33 +703,42 @@ function renderStats() {
   renderCalendar(y, m, filtered);
   renderDayDetail();
 }
-/* 折れ線グラフ（SVG）。series は日ごとの秒数（index 0 = 1日）。全グラフで maxSec を共有して目盛りを揃える */
-function lineChartSvg(series, maxSec, color) {
-  const n = series.length;
-  const W = n * 10, H = 100, base = H - 4;
+/* 複合折れ線グラフ（SVG）。seriesList は {series, color} の配列で、タグごとの線を1つのグラフに重ねる。塗りつぶしはしない */
+function multiLineChartSvg(seriesList, maxSec, daysInMonth) {
+  const W = daysInMonth * 10, H = 100, base = H - 4;
   const x = (i) => (i + 0.5) * 10;
   const y = (sec) => (maxSec > 0 ? base - (sec / maxSec) * (H - 10) : base);
   let inner = `<line x1="0" y1="${base}" x2="${W}" y2="${base}" stroke="#29343a" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
   if (maxSec > 0) {
-    const pts = series.map((s, i) => `${x(i)},${y(s).toFixed(1)}`).join(" ");
-    inner += `<polygon points="0,${base} ${pts} ${W},${base}" fill="${color}" fill-opacity="0.13" stroke="none"/>`;
-    inner += `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>`;
+    for (const { series, color } of seriesList) {
+      const pts = series.map((s, i) => `${x(i)},${y(s).toFixed(1)}`).join(" ");
+      inner += `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>`;
+    }
   }
   return `<svg class="line-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${inner}</svg>`;
 }
-function chartBlockHtml(titleHtml, series, maxSec, color, daysInMonth) {
+function chartBlockHtml(seriesList, maxSec, daysInMonth) {
   const yAxis = maxSec <= 0 ? "" : [1, 0.5, 0].map((f) => `<span>${fmtNum((maxSec / 60) * f)}分</span>`).join("");
-  const cols = series.map((_, i) =>
+  const cols = Array.from({ length: daysInMonth }, (_, i) =>
     `<button type="button" class="chart-col" data-day="${i + 1}" aria-label="${i + 1}日"></button>`).join("");
   const labels = [5, 10, 15, 20, 25, 30].filter((d) => d <= daysInMonth)
     .map((d) => `<span class="chart-xlabel" style="left:${(((d - 0.5) / daysInMonth) * 100).toFixed(2)}%">${d}</span>`).join("");
   return `<div class="chart-block">
-    <h4 class="chart-title">${titleHtml}</h4>
     <div class="graph-frame">
       <div class="graph-yaxis" aria-hidden="true">${yAxis}</div>
-      <div class="chart-plot">${lineChartSvg(series, maxSec, color)}<div class="chart-cols">${cols}</div><div class="chart-xlabels">${labels}</div></div>
+      <div class="chart-plot">${multiLineChartSvg(seriesList, maxSec, daysInMonth)}<div class="chart-cols">${cols}</div><div class="chart-xlabels">${labels}</div></div>
     </div>
   </div>`;
+}
+let graphTipTimer = null;
+function showGraphTooltip(map) {
+  const tip = document.getElementById("graphTooltip");
+  if (graphTipTimer) { clearTimeout(graphTipTimer); graphTipTimer = null; }
+  if (!map || map.size === 0) { tip.classList.add("hidden"); return; }
+  tip.innerHTML = [...map.entries()].map(([tagId, sec]) =>
+    `<span class="tip-row"><span class="tag-dot" style="background:${tagById(tagId).color}"></span>${esc(tagById(tagId).name)} ${formatDuration(sec)}</span>`).join("");
+  tip.classList.remove("hidden");
+  graphTipTimer = setTimeout(() => { tip.classList.add("hidden"); graphTipTimer = null; }, 3000);
 }
 function renderCharts(y, m, recs, filterVal) {
   const daysInMonth = new Date(y, m + 1, 0).getDate();
@@ -742,13 +750,6 @@ function renderCharts(y, m, recs, filterVal) {
     const key = effectiveTagId(r.tagId);
     byDay.get(d).set(key, (byDay.get(d).get(key) || 0) + r.durationSec);
   }
-  const totalSeries = Array.from({ length: daysInMonth }, (_, i) => {
-    const map = byDay.get(i + 1);
-    return map ? [...map.values()].reduce((a, b) => a + b, 0) : 0;
-  });
-  let maxSec = 0;
-  for (const s of totalSeries) if (s > maxSec) maxSec = s;
-
   const tagOrder = [...allTags().map((t) => t.id), null];
   const groups = new Map();
   for (const r of recs) {
@@ -757,48 +758,24 @@ function renderCharts(y, m, recs, filterVal) {
     groups.get(key)[parseDate(r.date).getDate() - 1] += r.durationSec;
   }
   const orderedKeys = tagOrder.filter((k) => groups.has(k));
+  let maxSec = 0;
+  for (const key of orderedKeys) for (const s of groups.get(key)) if (s > maxSec) maxSec = s;
 
-  let firstTitle, firstColor;
-  if (filterVal === "") { firstTitle = "全体"; firstColor = "#80c69a"; }
-  else if (filterVal === "__none") { firstTitle = "タグなし"; firstColor = tagById(null).color; }
-  else { const t = tagById(filterVal); firstTitle = esc(t.name); firstColor = t.color; }
-
-  let html = chartBlockHtml(
-    `<span class="tag-dot" style="background:${firstColor}"></span>${firstTitle}`,
-    totalSeries, maxSec, firstColor, daysInMonth);
-  /* 「すべて」のときだけ、記録のあるタグごとのグラフを全体の下に並べる（2タグ以上ある場合） */
-  if (filterVal === "" && orderedKeys.length >= 2) {
-    for (const key of orderedKeys) {
-      const t = tagById(key);
-      html += chartBlockHtml(
-        `<span class="tag-dot" style="background:${t.color}"></span>${esc(t.name)}`,
-        groups.get(key), maxSec, t.color, daysInMonth);
-    }
-  }
+  /* タグごとの線を1つのグラフに複合する（フィルター時は recs 自体が絞られているので、そのタグの線だけになる） */
+  const seriesList = orderedKeys.map((key) => ({ series: groups.get(key), color: tagById(key).color }));
   const area = document.getElementById("tagCharts");
-  area.innerHTML = html;
+  area.innerHTML = chartBlockHtml(seriesList, maxSec, daysInMonth);
   area.querySelectorAll(".chart-col").forEach((btn) => {
+    const day = Number(btn.dataset.day);
+    btn.addEventListener("mouseenter", () => showGraphTooltip(byDay.get(day)));
     btn.addEventListener("click", () => {
-      selectedDay = fmtDate(new Date(y, m, Number(btn.dataset.day)));
+      selectedDay = fmtDate(new Date(y, m, day));
       renderDayDetail();
-      const map = byDay.get(Number(btn.dataset.day));
-      const tip = document.getElementById("graphTooltip");
-      if (map) {
-        tip.innerHTML = [...map.entries()].map(([tagId, sec]) =>
-          `<span class="tip-row"><span class="tag-dot" style="background:${tagById(tagId).color}"></span>${esc(tagById(tagId).name)} ${formatDuration(sec)}</span>`).join("");
-        tip.classList.remove("hidden");
-      } else {
-        tip.classList.add("hidden");
-      }
+      showGraphTooltip(byDay.get(day));
     });
   });
-  const used = new Map();
-  for (const r of recs) {
-    const key = effectiveTagId(r.tagId);
-    used.set(key, (used.get(key) || 0) + r.durationSec);
-  }
-  document.getElementById("tagLegend").innerHTML = [...used.entries()]
-    .map(([tagId, sec]) => `<span class="legend-item"><span class="tag-dot" style="background:${tagById(tagId).color}"></span>${esc(tagById(tagId).name)} ${formatDuration(sec)}</span>`).join("");
+  document.getElementById("tagLegend").innerHTML = orderedKeys
+    .map((tagId) => `<span class="legend-item"><span class="tag-dot" style="background:${tagById(tagId).color}"></span>${esc(tagById(tagId).name)}</span>`).join("");
 }
 function renderCalendar(y, m, recs) {
   const cal = document.getElementById("calendar");
