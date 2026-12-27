@@ -1,11 +1,33 @@
 "use strict";
 
-/* Stardy 統合版（v71）
+/* Stardy 統合版（v72）
    - ポモドーロタイマー＋記録。EARTH→NEPTUNE の航路を進む（倍率なし）。到達判定は累計集中時間ベース、表示距離は実距離 km のみ（区間進捗は時間割合を実距離区間に線形割当）
    - タグは基本タグ（勉強/読書/作業/運動・固定）と自作タグの2層制。タイマー画面ではプルダウンでタグ選択のみ行い、追加入力は「終了して記録」のポップアップでのみ行う（読書・勉強はスタート時にタイトルと開始地点だけ入力でき、記録ポップアップに引き継がれる）。引き継ぎはタイトル／学習内容は前回の記録のもの、開始値は前回の終了値、終了値は空で統一する
    - セッション終了後の自動切替は設定でON/OFFできる（既定ON）
    - 航路の全体図は進捗タブに置く。タイマー画面は現在地＋次の天体＋進捗バーのみ
    - 削除済み: スキルツリー/ブースト/SP、デイリー、背景テーマ、レベル/XP/ストリーク */
+
+/* ダブルタップズーム防止（JS併用）:
+   CSS の touch-action: manipulation だけでは iOS Safari で止め切れない場合があるため、
+   前回 touchend から 300ms 以内の2回目の touchend を preventDefault して、
+   続く click（＝ダブルタップズームの引き金）を打ち消す。
+   - マルチタッチ（ピンチ中・ピンチ終了直後）は対象外にし、ピンチズームは殺さない。
+   - 入力欄・編集可能要素は除外する（ダブルタップでの単語選択など通常操作を残す）。
+   - アプリ内にダブルタップを使う機能はなく、全操作は単発タップのみ。
+     300ms以内の意図的な連打（例: 月送りの連続タップ）だけ2回目が無効になるが、
+     ズーム防止を優先する（間隔を空けたタップは通常どおり効く）。 */
+let lastTouchEndAt = 0;
+document.addEventListener("touchend", (e) => {
+  if (e.touches && e.touches.length > 0) { lastTouchEndAt = 0; return; }
+  const target = e.target;
+  if (target && target.closest && target.closest("input, textarea, select, [contenteditable]")) {
+    lastTouchEndAt = 0;
+    return;
+  }
+  const now = Date.now();
+  if (now - lastTouchEndAt <= 300) e.preventDefault();
+  lastTouchEndAt = now;
+}, { passive: false });
 
 const STORAGE_KEY = "study-quest-v1";
 const RING_CIRCUMFERENCE = 553; // 2 * pi * 88
