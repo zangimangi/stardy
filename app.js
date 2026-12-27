@@ -507,13 +507,13 @@ function updateReadingPages(startId = "readingStart", endId = "readingEnd", note
   const el = document.getElementById(noteId);
   el.textContent = s !== "" && e !== "" && Number(e) >= Number(s) ? `読んだページ数: ${Number(e) - Number(s) + 1}ページ` : "";
 }
-/* 続き補助: 同じ本の前回記録があれば開始ページに前回終了+1を入れる（開始ページが空のときだけ） */
+/* 続き補助: 同じ本の前回記録があれば開始ページに前回の終了ページをそのまま入れる（開始ページが空のときだけ） */
 function applyReadingContinuation(titleId, startId, endId, noteId) {
   const startEl = document.getElementById(startId);
   if (startEl.value !== "") return;
   const last = lastEndPageForTitle(document.getElementById(titleId).value);
   if (last != null) {
-    startEl.value = String(last + 1);
+    startEl.value = String(last);
     updateReadingPages(startId, endId, noteId);
   }
 }
