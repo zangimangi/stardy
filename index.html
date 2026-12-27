@@ -12,14 +12,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stardy">
-  <link rel="stylesheet" href="style.css?v=69">
+  <link rel="stylesheet" href="style.css?v=70">
 </head>
 <body>
   <main class="wrap">
     <header class="topbar">
       <div class="topbar-title">
         <h1>Stardy</h1>
-        <span class="app-version">0.0.5</span>
+        <span class="app-version">0.0.6</span>
       </div>
       <button type="button" id="refreshBtn" class="header-action" aria-label="更新（新しいバージョンを確認して再読み込み）">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4"/></svg>
@@ -161,7 +161,7 @@
           </label>
           <button type="button" id="wipeBtn" class="btn danger">全データを削除</button>
         </div>
-        <p class="note version-label">Stardy 統合版 0.0.5</p>
+        <p class="note version-label">Stardy 統合版 0.0.6</p>
       </div>
     </section>
 
@@ -200,11 +200,17 @@
           <button type="button" id="startModalCloseBtn" class="modal-close" aria-label="閉じる">✕</button>
         </div>
         <div id="startFieldReading" class="detail-form hidden">
+          <label class="detail-field">本のタイトル
+            <input id="startReadingTitle" type="text" maxlength="100" list="readingTitleList" placeholder="本のタイトル">
+          </label>
           <label class="detail-field">開始ページ
-            <input id="startReadingPage" type="number" min="0" step="1" inputmode="numeric" placeholder="1">
+            <input id="startReadingPage" type="number" min="0" step="1" inputmode="numeric">
           </label>
         </div>
         <div id="startFieldStudy" class="detail-form hidden">
+          <label class="detail-field">学習内容
+            <input id="startStudyContent" type="text" maxlength="100" list="studyContentList" placeholder="教材名・科目名">
+          </label>
           <label class="detail-field">開始点
             <input id="startStudyPoint" type="text" maxlength="50" placeholder="第3章">
           </label>
@@ -255,11 +261,11 @@
           </label>
           <div class="detail-row">
             <label class="detail-field">開始ページ
-              <input id="readingStart" type="number" min="0" step="1" inputmode="numeric" placeholder="1">
+              <input id="readingStart" type="number" min="0" step="1" inputmode="numeric">
             </label>
             <span class="detail-arrow" aria-hidden="true">→</span>
             <label class="detail-field">終了ページ
-              <input id="readingEnd" type="number" min="0" step="1" inputmode="numeric" placeholder="25">
+              <input id="readingEnd" type="number" min="0" step="1" inputmode="numeric">
             </label>
           </div>
           <p id="readingPages" class="note"></p>
@@ -338,6 +344,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=69"></script>
+  <script src="app.js?v=70"></script>
 </body>
 </html>

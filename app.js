@@ -1,8 +1,8 @@
 "use strict";
 
-/* Stardy 統合版（v69）
+/* Stardy 統合版（v70）
    - ポモドーロタイマー＋記録。EARTH→NEPTUNE の航路を進む（倍率なし）。到達判定は累計集中時間ベース、表示距離は実距離 km のみ（区間進捗は時間割合を実距離区間に線形割当）
-   - タグは基本タグ（勉強/読書/作業/運動・固定）と自作タグの2層制。タイマー画面ではプルダウンでタグ選択のみ行い、追加入力は「終了して記録」のポップアップでのみ行う（読書・勉強はスタート時に開始地点だけ入力でき、記録ポップアップの開始欄に引き継がれる）。引き継ぎは最新の記録の終了値→開始値で、タイトル／学習内容も最新の記録のものが初期値に入る
+   - タグは基本タグ（勉強/読書/作業/運動・固定）と自作タグの2層制。タイマー画面ではプルダウンでタグ選択のみ行い、追加入力は「終了して記録」のポップアップでのみ行う（読書・勉強はスタート時にタイトルと開始地点だけ入力でき、記録ポップアップに引き継がれる）。引き継ぎはタイトル／学習内容は前回の記録のもの、開始値は前回の終了値、終了値は空で統一する
    - セッション終了後の自動切替は設定でON/OFFできる（既定ON）
    - 航路の全体図は進捗タブに置く。タイマー画面は現在地＋次の天体＋進捗バーのみ
    - 削除済み: スキルツリー/ブースト/SP、デイリー、背景テーマ、レベル/XP/ストリーク */
@@ -298,7 +298,7 @@ function currentSessionFocusSec() {
   if (timer.started && timer.phase === "focus") total += timer.phaseTotalSec - currentRemaining();
   return Math.max(0, Math.floor(total));
 }
-let sessionStart = null; // スタート時ポップアップで確定した開始地点 {tagId, kind, value}
+let sessionStart = null; // スタート時ポップアップで確定した入力 {tagId, kind, value: 開始値, title: タイトル／学習内容}
 function resetTimer() {
   sessionStart = null;
   timer.phase = "focus";
@@ -433,12 +433,18 @@ document.getElementById("startPauseBtn").addEventListener("click", () => {
 let startModalKind = null;
 function openStartModal(kind) {
   startModalKind = kind;
+  fillDatalists();
   document.getElementById("startFieldReading").classList.toggle("hidden", kind !== "reading");
   document.getElementById("startFieldStudy").classList.toggle("hidden", kind !== "study");
+  /* 引き継ぎ: タイトル／学習内容は前回の記録のもの、開始値は前回の終了値を入れた状態で開く */
   if (kind === "reading") {
+    const title = latestReadingTitle();
+    document.getElementById("startReadingTitle").value = title != null ? title : "";
     const last = lastReadingEndPage();
     document.getElementById("startReadingPage").value = last != null ? String(last) : "";
   } else {
+    const content = latestStudyContent();
+    document.getElementById("startStudyContent").value = content != null ? content : "";
     const last = lastStudyTo();
     document.getElementById("startStudyPoint").value = last != null ? last : "";
   }
@@ -449,7 +455,10 @@ document.getElementById("startModalOkBtn").addEventListener("click", () => {
   const value = startModalKind === "reading"
     ? document.getElementById("startReadingPage").value
     : document.getElementById("startStudyPoint").value;
-  sessionStart = { tagId: effectiveTagId(state.selectedTagId), kind: startModalKind, value };
+  const title = startModalKind === "reading"
+    ? document.getElementById("startReadingTitle").value.trim()
+    : document.getElementById("startStudyContent").value.trim();
+  sessionStart = { tagId: effectiveTagId(state.selectedTagId), kind: startModalKind, value, title };
   closeStartModal();
   startTimer();
 });
@@ -488,17 +497,21 @@ function openTagModal() {
   fillDatalists();
   clearDetailForms();
   syncDetailForm();
-  applySessionStart();
   document.getElementById("tagModal").classList.remove("hidden");
 }
-/* スタート時ポップアップで確定した開始地点を、記録ポップアップの開始欄へそのまま入れる（同じタグのときだけ） */
+/* スタート時ポップアップで確定した入力を、記録ポップアップへ優先して入れる（同じタグのときだけ）。
+   スタート時に入力した値がある欄だけを上書きし、空だった欄は prefillLatestDetail の引き継ぎのままにする */
 function applySessionStart() {
   if (!sessionStart || sessionStart.tagId !== pendingTagId) return;
   if (sessionStart.kind === "reading" && selectedKind() === "reading") {
-    document.getElementById("readingStart").value = sessionStart.value;
-    updateReadingPages();
+    if (sessionStart.title) document.getElementById("readingTitle").value = sessionStart.title;
+    if (sessionStart.value) {
+      document.getElementById("readingStart").value = sessionStart.value;
+      updateReadingPages();
+    }
   } else if (sessionStart.kind === "study" && selectedKind() === "study") {
-    document.getElementById("studyFrom").value = sessionStart.value;
+    if (sessionStart.title) document.getElementById("studyContent").value = sessionStart.title;
+    if (sessionStart.value) document.getElementById("studyFrom").value = sessionStart.value;
   }
 }
 function closeTagModal() { document.getElementById("tagModal").classList.add("hidden"); }
@@ -545,6 +558,7 @@ function syncDetailForm() {
   document.getElementById("detailExercise").classList.toggle("hidden", kind !== "exercise");
   document.getElementById("detailPlain").classList.toggle("hidden", kind !== "plain");
   prefillLatestDetail(kind);
+  applySessionStart();
 }
 function updateReadingPages(startId = "readingStart", endId = "readingEnd", noteId = "readingPages") {
   const s = document.getElementById(startId).value;
