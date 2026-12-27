@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Stardy | 勉強管理アプリ</title>
-  <meta name="description" content="ポモドーロタイマーと学習記録、デイリーで勉強を続けるためのアプリ">
+  <meta name="description" content="ポモドーロタイマーと学習記録で勉強を続けるためのアプリ">
   <meta name="theme-color" content="#090B0D">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -12,50 +12,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stardy">
-  <link rel="stylesheet" href="style.css?v=59">
+  <link rel="stylesheet" href="style.css?v=60">
 </head>
 <body>
-  <div id="windowTarget" class="window-target" aria-hidden="true"></div>
   <main class="wrap">
     <header class="topbar">
-      <div>
-        <h1>Stardy</h1>
-      </div>
-      <div class="header-panels">
-      <button type="button" id="playerCardBtn" class="player-card" aria-haspopup="dialog" aria-label="プレイヤー情報。押すとスキルツリーが開きます">
-        <span class="player-top">
-          <span id="levelLabel" class="level-pill">Lv.1</span>
-          <span id="streakLabel" class="streak">0日連続</span>
-          <span id="spBadge" class="sp-badge zero" title="所有スキルポイント">SP 0</span>
-        </span>
-        <span class="xp-bar" role="progressbar" aria-label="経験値" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0" id="xpBarWrap">
-          <span id="xpBar" class="xp-fill"></span>
-        </span>
-        <span id="xpLabel" class="xp-label">0 / 20 XP</span>
-      </button>
-      <button type="button" id="dailyOpenBtn" class="daily-header-btn" aria-haspopup="dialog" aria-label="デイリー">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/></svg>
-        <span>デイリー</span>
-        <span id="dailyCount" class="daily-count">0/3</span>
-      </button>
-      </div>
+      <h1>Stardy</h1>
     </header>
-
-
-    <nav class="tabs" aria-label="メニュー">
-      <button type="button" data-tab="timer" class="active">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v5l2.5 2.5M9 2.5h6M12 2.5V5"/></svg>
-        タイマー
-      </button>
-      <button type="button" data-tab="stats">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
-        統計
-      </button>
-      <button type="button" data-tab="settings">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v5M12 18.2v5M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
-        設定
-      </button>
-    </nav>
 
     <!-- タイマー -->
     <section id="panel-timer" class="panel timer-panel" data-panel="timer">
@@ -65,33 +28,33 @@
         <button type="button" id="routeFullOpenBtn" class="btn small ghost route-full-btn" aria-haspopup="dialog">全体を見る</button>
       </aside>
       <div class="timer-main">
-      <h2>ポモドーロタイマー</h2>
+        <h2>ポモドーロタイマー</h2>
 
-      <div class="timer-settings">
-        <label>集中
-          <input id="focusMin" type="number" min="1" max="300" step="1" value="25"> 分
-        </label>
-        <label>休憩
-          <input id="breakMin" type="number" min="1" max="120" step="1" value="5"> 分
-        </label>
-      </div>
-
-      <div class="timer-ring-wrap">
-        <svg class="timer-ring" viewBox="0 0 200 200" aria-hidden="true">
-          <circle class="ring-bg" cx="100" cy="100" r="88"/>
-          <circle id="ringFg" class="ring-fg" cx="100" cy="100" r="88"/>
-        </svg>
-        <div class="timer-center">
-          <div id="phaseLabel" class="phase-label">集中</div>
-          <div id="timeLabel" class="time-label">25:00</div>
+        <div class="timer-settings">
+          <label>集中
+            <input id="focusMin" type="number" min="1" max="300" step="1" value="25"> 分
+          </label>
+          <label>休憩
+            <input id="breakMin" type="number" min="1" max="120" step="1" value="5"> 分
+          </label>
         </div>
-      </div>
 
-      <div class="timer-actions">
-        <button type="button" id="startPauseBtn" class="btn primary">スタート</button>
-        <button type="button" id="finishBtn" class="btn go" disabled>終了して記録</button>
-        <button type="button" id="resetBtn" class="btn ghost">リセット</button>
-      </div>
+        <div class="timer-ring-wrap">
+          <svg class="timer-ring" viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="ring-bg" cx="100" cy="100" r="88"/>
+            <circle id="ringFg" class="ring-fg" cx="100" cy="100" r="88"/>
+          </svg>
+          <div class="timer-center">
+            <div id="phaseLabel" class="phase-label">集中</div>
+            <div id="timeLabel" class="time-label">25:00</div>
+          </div>
+        </div>
+
+        <div class="timer-actions">
+          <button type="button" id="startPauseBtn" class="btn primary">スタート</button>
+          <button type="button" id="finishBtn" class="btn go" disabled>終了して記録</button>
+          <button type="button" id="resetBtn" class="btn ghost">リセット</button>
+        </div>
       </div>
     </section>
 
@@ -128,9 +91,7 @@
         <ul id="dayRecords" class="record-list"></ul>
         <p id="dayEmpty" class="note">この日の記録はありません。</p>
       </div>
-
     </section>
-
 
     <!-- 設定 -->
     <section id="panel-settings" class="panel hidden" data-panel="settings">
@@ -143,11 +104,7 @@
         <input id="newTagColor" type="color" value="#4f7cff" aria-label="タグの色">
         <button type="submit" class="btn primary">タグ追加</button>
       </form>
-      <p class="note">タグを削除しても過去の記録は残り、タグ無しの記録とまとめて「タグなし」として集計・表示されます。</p>
-
-      <h3>背景テーマ</h3>
-      <p class="note">到達した天体の背景テーマが解放されます。「自動」は現在地の天体の色調になります。</p>
-      <div id="bgThemeList" class="bg-theme-list"></div>
+      <p class="note">基本タグ（勉強／読書／作業）は固定で、削除できません。タグを削除しても過去の記録は残り、タグ無しの記録とまとめて「タグなし」として集計・表示されます。</p>
 
       <h3>サウンド</h3>
       <label class="switch-row">
@@ -156,7 +113,7 @@
       </label>
 
       <h3>データ</h3>
-      <p class="note">記録はこの端末のブラウザ内（localStorage）に保存されます。端末やブラウザを変えると引き継がれないため、ときどきJSONで書き出してバックアップしてください。</p>
+      <p class="note">記録はこの端末のブラウザ内（localStorage）に保存されます。端末やブラウザを変えると引き継がれないため、ときどきJSONで書き出してバックアップしてください。読み込みはStardy形式のほか、旧読書タイマーのJSON（記録を「読書」として追加）にも対応します。</p>
       <div class="data-actions">
         <button type="button" id="exportBtn" class="btn">JSONを書き出す</button>
         <label class="btn file-btn">JSONを読み込む
@@ -164,22 +121,8 @@
         </label>
         <button type="button" id="wipeBtn" class="btn danger">全データを削除</button>
       </div>
+      <p class="note version-label">Stardy 統合版 v60</p>
     </section>
-
-
-
-    <!-- デイリーポップアップ -->
-    <div id="dailyModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="dailyTitle">
-      <div class="modal-card">
-        <div class="modal-head">
-          <h2 id="dailyTitle">今日のデイリー</h2>
-          <button type="button" id="dailyCloseBtn" class="modal-close" aria-label="閉じる">✕</button>
-        </div>
-        <ul id="taskList" class="task-list"></ul>
-      </div>
-    </div>
-
-
 
     <!-- 全体航路ポップアップ -->
     <div id="routeModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="routeModalTitle">
@@ -192,7 +135,7 @@
       </div>
     </div>
 
-    <!-- 終了して記録: タグ選択 -->
+    <!-- 終了して記録: タグ選択＋補助入力 -->
     <div id="tagModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tagModalTitle">
       <div class="modal-card">
         <div class="modal-head">
@@ -200,8 +143,67 @@
           <button type="button" id="tagModalCloseBtn" class="modal-close" aria-label="閉じる">✕</button>
         </div>
         <p id="tagModalSummary" class="note"></p>
-        <div class="field-label">勉強タグ（任意）</div>
-        <div id="tagModalChips" class="tag-chips" role="radiogroup" aria-label="勉強タグ"></div>
+        <div class="field-label">タグ（任意）</div>
+        <div id="tagModalChips" class="tag-chips" role="radiogroup" aria-label="タグ"></div>
+
+        <!-- 勉強の補助入力 -->
+        <div id="detailStudy" class="detail-form hidden">
+          <label class="detail-field">学習内容
+            <input id="studyContent" type="text" maxlength="100" list="studyContentList" placeholder="教材名・科目名">
+            <datalist id="studyContentList"></datalist>
+          </label>
+          <div class="detail-row">
+            <label class="detail-field">開始点
+              <input id="studyFrom" type="text" maxlength="50" placeholder="第3章">
+            </label>
+            <span class="detail-arrow" aria-hidden="true">→</span>
+            <label class="detail-field">終了点
+              <input id="studyTo" type="text" maxlength="50" placeholder="p.120">
+            </label>
+          </div>
+          <label class="detail-field">メモ
+            <input id="studyMemo" type="text" maxlength="200">
+          </label>
+        </div>
+
+        <!-- 読書の補助入力 -->
+        <div id="detailReading" class="detail-form hidden">
+          <label class="detail-field">本のタイトル
+            <input id="readingTitle" type="text" maxlength="100" list="readingTitleList" placeholder="本のタイトル">
+            <datalist id="readingTitleList"></datalist>
+          </label>
+          <div class="detail-row">
+            <label class="detail-field">開始ページ
+              <input id="readingStart" type="number" min="0" step="1" inputmode="numeric" placeholder="1">
+            </label>
+            <span class="detail-arrow" aria-hidden="true">→</span>
+            <label class="detail-field">終了ページ
+              <input id="readingEnd" type="number" min="0" step="1" inputmode="numeric" placeholder="25">
+            </label>
+          </div>
+          <p id="readingPages" class="note"></p>
+          <label class="detail-field">メモ
+            <input id="readingMemo" type="text" maxlength="200">
+          </label>
+        </div>
+
+        <!-- 作業の補助入力 -->
+        <div id="detailWork" class="detail-form hidden">
+          <label class="detail-field">作業記録
+            <input id="workRecord" type="text" maxlength="200" placeholder="やったこと">
+          </label>
+          <label class="detail-field">作業メモ
+            <input id="workMemo" type="text" maxlength="200">
+          </label>
+        </div>
+
+        <!-- 自作タグ／タグなしの補助入力 -->
+        <div id="detailPlain" class="detail-form hidden">
+          <label class="detail-field">メモ
+            <input id="plainMemo" type="text" maxlength="200">
+          </label>
+        </div>
+
         <form id="tagModalForm" class="tag-form">
           <input id="tagModalNewName" type="text" maxlength="30" placeholder="新しいタグ名">
           <input id="tagModalNewColor" type="color" value="#4f7cff" aria-label="タグの色">
@@ -213,54 +215,26 @@
         </div>
       </div>
     </div>
-
-    <!-- スキルツリー -->
-    <div id="skillModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="skillTitle">
-      <div class="modal-card skill-card">
-        <div class="modal-head">
-          <h2 id="skillTitle">スキルツリー</h2>
-          <button type="button" id="skillCloseBtn" class="modal-close" aria-label="閉じる">✕</button>
-        </div>
-        <div class="skill-head">
-          <div id="skillSummary" class="skill-summary"></div>
-          <button type="button" id="skillRespecBtn" class="btn small ghost">振り直す</button>
-        </div>
-        <div id="skillRefundNotice" class="skill-refund hidden"></div>
-        <div id="skillStatus" class="skill-status"></div>
-        <div id="skillUniqueCards" class="skill-unique-cards"></div>
-        <div id="skillLegend" class="skill-legend"></div>
-        <div class="skill-graph-wrap">
-          <div id="skillSpFixed" class="skill-sp-fixed" aria-label="保有スキルポイント"></div>
-          <div id="skillViewport" class="skill-viewport"><div id="skillTree" class="skill-graph"></div></div>
-        </div>
-        <div id="skillPopup" class="skill-popup-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="skillPopupTitle">
-          <div class="skill-popup-card">
-            <button type="button" id="skillPopupClose" class="modal-close skill-popup-close" aria-label="閉じる">✕</button>
-            <div id="skillPopupBody"></div>
-          </div>
-        </div>
-        <div id="boostPopup" class="skill-popup-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="boostPopupTitle">
-          <div class="skill-popup-card boost-popup-card">
-            <button type="button" id="boostPopupClose" class="modal-close skill-popup-close" aria-label="閉じる">✕</button>
-            <div id="boostPopupBody"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- レベルアップお祝い -->
-    <div id="celebrationModal" class="modal-overlay celebration-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="celebrationTitle">
-      <div class="modal-card celebration-card">
-        <div id="celebrationEmoji" class="celebration-emoji" aria-hidden="true"></div>
-        <h2 id="celebrationTitle">レベルアップ！</h2>
-        <div id="celebrationBody"></div>
-        <button type="button" id="celebrationCloseBtn" class="btn go">やった！</button>
-      </div>
-    </div>
   </main>
+
+  <!-- 下部固定タブ -->
+  <nav class="tabs" aria-label="メニュー">
+    <button type="button" data-tab="timer" class="active">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v5l2.5 2.5M9 2.5h6M12 2.5V5"/></svg>
+      タイマー
+    </button>
+    <button type="button" data-tab="stats">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      統計
+    </button>
+    <button type="button" data-tab="settings">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v5M12 18.2v5M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
+      設定
+    </button>
+  </nav>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=59"></script>
+  <script src="app.js?v=60"></script>
 </body>
 </html>
