@@ -1261,9 +1261,10 @@ input, select, textarea { font-size: 16px; }
 .graph-yaxis { display: flex; flex-direction: column; justify-content: space-between; font-size: 10px; color: var(--muted); text-align: right; min-width: 34px; height: 132px; }
 .chart-plot { flex: 1; position: relative; height: 150px; min-width: 0; }
 .line-chart { position: absolute; top: 0; left: 0; width: 100%; height: 132px; display: block; }
-.chart-cols { position: absolute; top: 0; left: 0; right: 0; height: 132px; display: flex; }
+/* 当たり判定はその日の列全体（描画エリアの上下いっぱい、線より下の空白も含む）にする */
+.chart-cols { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; }
 .chart-col { flex: 1; background: none; border: none; padding: 0; cursor: pointer; min-width: 0; }
-.chart-xlabels { position: absolute; top: 134px; left: 0; right: 0; height: 16px; }
+.chart-xlabels { position: absolute; top: 134px; left: 0; right: 0; height: 16px; pointer-events: none; }
 .chart-xlabel { position: absolute; transform: translateX(-50%); font-size: 9px; color: var(--muted); line-height: 16px; }
 /* 内訳ポップアップ: グラフ内（.chart-plot）の絶対配置で点の近くに出す。位置と反転は JS が transform で決める */
 .graph-tooltip {
