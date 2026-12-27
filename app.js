@@ -1,7 +1,7 @@
 "use strict";
 
 /* Stardy 統合版（v64）
-   - ポモドーロタイマー＋記録。記録1分 = 1km で EARTH→NEPTUNE の航路を進む（倍率なし）。到達条件は累計集中時間ベースで、表示は km のみ
+   - ポモドーロタイマー＋記録。EARTH→NEPTUNE の航路を進む（倍率なし）。到達判定は累計集中時間ベース、表示距離は実距離 km のみ（区間進捗は時間割合を実距離区間に線形割当）
    - タグは基本タグ（勉強/読書/作業/運動・固定）と自作タグの2層制。開始前にタイマー画面のプルダウンで選択でき、基本タグは追加入力欄もタイマー画面に出る
    - セッション終了後の自動切替は設定でON/OFFできる（既定ON）
    - 航路の全体図は進捗タブに置く。タイマー画面は現在地＋次の天体＋進捗バーのみ
@@ -130,35 +130,43 @@ function toast(msg) {
   toastTimer = setTimeout(() => el.classList.add("hidden"), 2600);
 }
 
-/* ---------- 星間航路（記録1分 = 1km、倍率なし） ---------- */
-const START_PLACE = { id: "earth", name: "EARTH", km: 0, color: "#3a7bd5", color2: "#7db3e8", desc: "地球" };
-/* 到達条件は累計集中時間ベース。km は「必要時間（分）を 1分=1km で換算した表示値」で、
-   画面表示は km のみ（時間での条件は表示しない）:
-   ISS 7時間=420 / 月 75時間=4,500 / 金星 200時間=12,000 / 火星 400時間=24,000 /
-   水星 700時間=42,000 / 太陽 1,000時間=60,000 / 木星 2,500時間=150,000 /
-   土星 5,000時間=300,000 / 天王星 7,500時間=450,000 / 海王星 10,000時間=600,000 */
+/* ---------- 星間航路（到達判定は累計集中時間ベース、表示は実距離 km のみ） ---------- */
+const START_PLACE = { id: "earth", name: "EARTH", km: 0, needMin: 0, color: "#3a7bd5", color2: "#7db3e8", desc: "地球" };
+/* km は実距離（表示用）。到達判定は needMin（累計集中時間の必要分）で行い、画面に時間条件は表示しない:
+   ISS 7時間=420分 / 月 75時間=4,500分 / 金星 200時間=12,000分 / 火星 400時間=24,000分 /
+   水星 700時間=42,000分 / 太陽 1,000時間=60,000分 / 木星 2,500時間=150,000分 /
+   土星 5,000時間=300,000分 / 天王星 7,500時間=450,000分 / 海王星 10,000時間=600,000分。
+   区間内の進捗は時間ベースの割合を実距離の区間に線形に割り当てて表示する */
 const DESTINATIONS = [
-  { id: "iss", name: "ISS", km: 420, color: "#9fd8e8", color2: "#e8f6ff", desc: "国際宇宙ステーション" },
-  { id: "moon", name: "MOON", km: 4500, color: "#b8bcc9", color2: "#eef0f5", desc: "月" },
-  { id: "venus", name: "VENUS", km: 12000, color: "#d9a441", color2: "#f2d492", desc: "金星" },
-  { id: "mars", name: "MARS", km: 24000, color: "#c1553b", color2: "#e08a63", desc: "火星" },
-  { id: "mercury", name: "MERCURY", km: 42000, color: "#9a8f85", color2: "#c9beb2", desc: "水星" },
-  { id: "sun", name: "SUN", km: 60000, color: "#e8760a", color2: "#ffc93a", desc: "太陽" },
-  { id: "jupiter", name: "JUPITER", km: 150000, color: "#c89b6d", color2: "#e8d3ae", desc: "木星" },
-  { id: "saturn", name: "SATURN", km: 300000, color: "#cbb26a", color2: "#efe0b0", desc: "土星" },
-  { id: "uranus", name: "URANUS", km: 450000, color: "#5fb8b5", color2: "#a8e0dd", desc: "天王星" },
-  { id: "neptune", name: "NEPTUNE", km: 600000, color: "#3556c9", color2: "#7d9bf0", desc: "海王星" },
+  { id: "iss", name: "ISS", km: 400, needMin: 420, color: "#9fd8e8", color2: "#e8f6ff", desc: "国際宇宙ステーション" },
+  { id: "moon", name: "MOON", km: 384400, needMin: 4500, color: "#b8bcc9", color2: "#eef0f5", desc: "月" },
+  { id: "venus", name: "VENUS", km: 41900000, needMin: 12000, color: "#d9a441", color2: "#f2d492", desc: "金星" },
+  { id: "mars", name: "MARS", km: 78300000, needMin: 24000, color: "#c1553b", color2: "#e08a63", desc: "火星" },
+  { id: "mercury", name: "MERCURY", km: 91600000, needMin: 42000, color: "#9a8f85", color2: "#c9beb2", desc: "水星" },
+  { id: "sun", name: "SUN", km: 149600000, needMin: 60000, color: "#e8760a", color2: "#ffc93a", desc: "太陽" },
+  { id: "jupiter", name: "JUPITER", km: 628000000, needMin: 150000, color: "#c89b6d", color2: "#e8d3ae", desc: "木星" },
+  { id: "saturn", name: "SATURN", km: 1275000000, needMin: 300000, color: "#cbb26a", color2: "#efe0b0", desc: "土星" },
+  { id: "uranus", name: "URANUS", km: 2720000000, needMin: 450000, color: "#5fb8b5", color2: "#a8e0dd", desc: "天王星" },
+  { id: "neptune", name: "NEPTUNE", km: 4350000000, needMin: 600000, color: "#3556c9", color2: "#7d9bf0", desc: "海王星" },
 ];
 function totalStudyMinutes() {
   return state.records.reduce((a, r) => a + (r.durationSec || 0), 0) / 60;
 }
-function distanceKm() { return totalStudyMinutes(); } // 1分 = 1km
-function currentPlace(dist) {
+/* 到達判定は累計集中時間（分）ベース。引数 min は累計集中時間（分） */
+function currentPlace(min) {
   let cur = START_PLACE;
-  for (const p of DESTINATIONS) if (dist >= p.km) cur = p;
+  for (const p of DESTINATIONS) if (min >= p.needMin) cur = p;
   return cur;
 }
-function nextPlace(dist) { return DESTINATIONS.find((p) => dist < p.km) || null; }
+function nextPlace(min) { return DESTINATIONS.find((p) => min < p.needMin) || null; }
+/* 区間（現在地→次の天体）内の時間進捗割合 frac を、実距離の区間に線形に割り当てた表示位置 km を返す */
+function segmentProgress(min) {
+  const cur = currentPlace(min);
+  const next = nextPlace(min);
+  if (!next) return { cur, next: null, frac: 1, displayKm: cur.km };
+  const frac = Math.min(1, Math.max(0, (min - cur.needMin) / (next.needMin - cur.needMin)));
+  return { cur, next, frac, displayKm: cur.km + (next.km - cur.km) * frac };
+}
 
 function routeOrbHtml(p) {
   if (p.id === "iss") {
@@ -166,35 +174,33 @@ function routeOrbHtml(p) {
   }
   return `<span class="route-orb" style="--orb:${p.color};--orb2:${p.color2}" aria-hidden="true"></span>`;
 }
-function routeRowHtml(p, dist) {
-  const reached = dist >= p.km;
-  const cur = currentPlace(dist);
-  const nxt = nextPlace(dist);
-  const isCurrent = cur.id === p.id;
-  const isNext = !!nxt && nxt.id === p.id;
+function routeRowHtml(p, min, prog) {
+  const reached = min >= p.needMin;
+  const isCurrent = prog.cur.id === p.id;
+  const isNext = !!prog.next && prog.next.id === p.id;
   const cls = ["route-row", reached ? "reached" : "ahead", isCurrent ? "current" : "", isNext ? "next" : ""].join(" ");
   const right = isCurrent ? "現在地"
-    : isNext ? `進行 ${Math.floor((dist / p.km) * 100)}%（${fmtKm(dist)} / ${fmtKm(p.km)}）`
+    : isNext ? `進行 ${Math.floor(prog.frac * 100)}%（${fmtKm(prog.displayKm)} / ${fmtKm(p.km)}）`
     : reached ? "到達" : fmtKm(p.km);
   return `<div class="${cls}">${routeOrbHtml(p)}<span class="route-name">${p.name}</span><span class="route-desc">${esc(p.desc)}</span><span class="route-right">${right}</span></div>`;
 }
-function progressSummaryHtml(dist) {
-  const cur = currentPlace(dist);
-  const next = nextPlace(dist);
-  if (next) {
-    const pct = Math.floor((dist / next.km) * 100);
-    return `<div class="progress-line"><span>${cur.name} → ${next.name}</span><span>進行 ${pct}%（${fmtKm(dist)} / ${fmtKm(next.km)}）</span></div>` +
-      `<div class="progress-bar"><span style="width:${Math.min(100, (dist / next.km) * 100)}%"></span></div>`;
+function progressSummaryHtml(min) {
+  const prog = segmentProgress(min);
+  if (prog.next) {
+    const pct = Math.floor(prog.frac * 100);
+    return `<div class="progress-line"><span>${prog.cur.name} → ${prog.next.name}</span><span>進行 ${pct}%（${fmtKm(prog.displayKm)} / ${fmtKm(prog.next.km)}）</span></div>` +
+      `<div class="progress-bar"><span style="width:${Math.min(100, prog.frac * 100)}%"></span></div>`;
   }
-  return `<div class="progress-line"><span>${cur.name}</span><span>全天体に到達（${fmtKm(dist)}）</span></div><div class="progress-bar"><span style="width:100%"></span></div>`;
+  return `<div class="progress-line"><span>${prog.cur.name}</span><span>全天体に到達（${fmtKm(prog.displayKm)}）</span></div><div class="progress-bar"><span style="width:100%"></span></div>`;
 }
 function renderProgress() {
-  const dist = distanceKm();
-  const html = progressSummaryHtml(dist);
+  const min = totalStudyMinutes();
+  const prog = segmentProgress(min);
+  const html = progressSummaryHtml(min);
   document.getElementById("progressSummary").innerHTML = html;
   document.getElementById("routeTabSummary").innerHTML = html;
   const all = [START_PLACE, ...DESTINATIONS];
-  document.getElementById("routeFull").innerHTML = all.map((p) => routeRowHtml(p, dist)).join("");
+  document.getElementById("routeFull").innerHTML = all.map((p) => routeRowHtml(p, min, prog)).join("");
 }
 
 /* ---------- 記録の補助入力 ---------- */
