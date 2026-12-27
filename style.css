@@ -1155,7 +1155,6 @@ input, select, textarea { font-size: 16px; }
   cursor: pointer;
 }
 .tag-select-console:active { transform: translateY(1px); }
-.pre-detail { width: 100%; max-width: 420px; margin: 2px auto 0; }
 
 /* 進捗タブ: 宇宙の背景（全タブの地と共通の --space-image） */
 .route-panel {
@@ -1391,8 +1390,6 @@ input, select, textarea { font-size: 16px; }
 }
 .tag-chip.selected { border-color: var(--accent); color: var(--accent); }
 .detail-form { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
-/* タイマー画面の追加入力欄は下マージンを持たず、他の要素間と同じ間隔にする */
-.detail-form.pre-detail { margin-bottom: 0; }
 /* 読書のページ数ノート（<p>）のUAマージンが作る余分な隙間をなくし、空のときは表示しない */
 .detail-form .note { margin: 0; }
 .detail-form .note:empty { display: none; }

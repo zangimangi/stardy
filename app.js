@@ -1,8 +1,8 @@
 "use strict";
 
-/* Stardy 統合版（v68）
+/* Stardy 統合版（v69）
    - ポモドーロタイマー＋記録。EARTH→NEPTUNE の航路を進む（倍率なし）。到達判定は累計集中時間ベース、表示距離は実距離 km のみ（区間進捗は時間割合を実距離区間に線形割当）
-   - タグは基本タグ（勉強/読書/作業/運動・固定）と自作タグの2層制。開始前にタイマー画面のプルダウンで選択でき、基本タグは追加入力欄もタイマー画面に出る
+   - タグは基本タグ（勉強/読書/作業/運動・固定）と自作タグの2層制。タイマー画面ではプルダウンでタグ選択のみ行い、追加入力は「終了して記録」のポップアップでのみ行う。読書は前回終了ページ→開始ページ、勉強は前回終了点→開始点の引き継ぎあり
    - セッション終了後の自動切替は設定でON/OFFできる（既定ON）
    - 航路の全体図は進捗タブに置く。タイマー画面は現在地＋次の天体＋進捗バーのみ
    - 削除済み: スキルツリー/ブースト/SP、デイリー、背景テーマ、レベル/XP/ストリーク */
@@ -261,6 +261,16 @@ function lastEndPageForTitle(title) {
   }
   return null;
 }
+function lastStudyToForContent(content) {
+  const c = String(content || "").trim();
+  if (!c) return null;
+  const sorted = [...state.records].sort((a, b) => String(a.endedAt || "").localeCompare(String(b.endedAt || "")));
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const d = sorted[i].detail;
+    if (d && d.type === "study" && d.content === c && d.to) return d.to;
+  }
+  return null;
+}
 
 /* ---------- タイマー ---------- */
 const timer = {
@@ -429,30 +439,8 @@ function openTagModal() {
   renderTagChips();
   fillDatalists();
   clearDetailForms();
-  prefillDetailFromPre();
   syncDetailForm();
   document.getElementById("tagModal").classList.remove("hidden");
-}
-/* タイマー画面の追加入力欄で入力した内容を、記録ポップアップの初期値として引き継ぐ */
-function prefillDetailFromPre() {
-  const kind = selectedKind();
-  const set = (id, srcId) => { document.getElementById(id).value = document.getElementById(srcId).value; };
-  if (kind === "study") {
-    set("studyContent", "preStudyContent");
-    set("studyFrom", "preStudyFrom");
-    set("studyTo", "preStudyTo");
-  } else if (kind === "reading") {
-    set("readingTitle", "preReadingTitle");
-    set("readingStart", "preReadingStart");
-    set("readingEnd", "preReadingEnd");
-    updateReadingPages();
-    applyReadingContinuation("readingTitle", "readingStart", "readingEnd", "readingPages");
-  } else if (kind === "work") {
-    set("workRecord", "preWorkRecord");
-  } else if (kind === "exercise") {
-    set("exerciseKind", "preExerciseKind");
-    set("exerciseContent", "preExerciseContent");
-  }
 }
 function closeTagModal() { document.getElementById("tagModal").classList.add("hidden"); }
 function fillDatalists() {
@@ -460,11 +448,8 @@ function fillDatalists() {
   const reading = pastValues("reading", "title").map((v) => `<option value="${esc(v)}">`).join("");
   const exercise = pastValues("exercise", "kind").map((v) => `<option value="${esc(v)}">`).join("");
   document.getElementById("studyContentList").innerHTML = study;
-  document.getElementById("preStudyContentList").innerHTML = study;
   document.getElementById("readingTitleList").innerHTML = reading;
-  document.getElementById("preReadingTitleList").innerHTML = reading;
   document.getElementById("exerciseKindList").innerHTML = exercise;
-  document.getElementById("preExerciseKindList").innerHTML = exercise;
 }
 function clearDetailForms() {
   for (const id of ["studyContent", "studyFrom", "studyTo", "studyMemo", "readingTitle", "readingMemo", "workRecord", "workMemo", "exerciseKind", "exerciseContent", "exerciseMemo", "plainMemo"]) {
@@ -519,7 +504,18 @@ function applyReadingContinuation(titleId, startId, endId, noteId) {
 }
 document.getElementById("readingStart").addEventListener("input", () => updateReadingPages());
 document.getElementById("readingEnd").addEventListener("input", () => updateReadingPages());
+/* 引き継ぎは change（フォーカスを外した時）だけだと候補選択や入力直後に発動しないため、input（入力・候補選択のたびに発火）でも発動させる。開始ページが空のときだけ入るので二重発火しても上書きしない */
+document.getElementById("readingTitle").addEventListener("input", () => applyReadingContinuation("readingTitle", "readingStart", "readingEnd", "readingPages"));
 document.getElementById("readingTitle").addEventListener("change", () => applyReadingContinuation("readingTitle", "readingStart", "readingEnd", "readingPages"));
+/* 続き補助（勉強）: 同じ学習内容の前回記録があれば開始点に前回の終了点をそのまま入れる（開始点が空のときだけ） */
+function applyStudyContinuation() {
+  const fromEl = document.getElementById("studyFrom");
+  if (fromEl.value !== "") return;
+  const last = lastStudyToForContent(document.getElementById("studyContent").value);
+  if (last != null) fromEl.value = last;
+}
+document.getElementById("studyContent").addEventListener("input", applyStudyContinuation);
+document.getElementById("studyContent").addEventListener("change", applyStudyContinuation);
 function buildDetail() {
   const kind = selectedKind();
   const val = (id) => document.getElementById(id).value.trim();
@@ -591,36 +587,18 @@ document.getElementById("tagModalForm").addEventListener("submit", (e) => {
 });
 
 /* ---------- 開始前のタグ選択（タイマー画面のプルダウン） ---------- */
+/* タイマー画面ではタグ選択のみ。追加入力は記録ポップアップでのみ行う */
 function renderPreTagSelect() {
   const sel = document.getElementById("preTagSelect");
   const selected = effectiveTagId(state.selectedTagId);
   sel.innerHTML = allTags().map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join("") +
     `<option value="">${NO_TAG.name}</option>`;
   sel.value = selected == null ? "" : selected;
-  syncPreDetailForm();
-}
-function preTagKind() {
-  const id = effectiveTagId(state.selectedTagId);
-  if (id == null) return "plain";
-  return tagById(id).builtin || "plain";
-}
-/* 基本タグ選択時だけ、そのタグの追加入力欄をタイマー画面に出す */
-function syncPreDetailForm() {
-  const kind = preTagKind();
-  document.getElementById("preDetailStudy").classList.toggle("hidden", kind !== "study");
-  document.getElementById("preDetailReading").classList.toggle("hidden", kind !== "reading");
-  document.getElementById("preDetailWork").classList.toggle("hidden", kind !== "work");
-  document.getElementById("preDetailExercise").classList.toggle("hidden", kind !== "exercise");
 }
 document.getElementById("preTagSelect").addEventListener("change", (e) => {
   state.selectedTagId = e.target.value === "" ? null : e.target.value;
   save();
-  syncPreDetailForm();
-  applyReadingContinuation("preReadingTitle", "preReadingStart", "preReadingEnd", "preReadingPages");
 });
-document.getElementById("preReadingStart").addEventListener("input", () => updateReadingPages("preReadingStart", "preReadingEnd", "preReadingPages"));
-document.getElementById("preReadingEnd").addEventListener("input", () => updateReadingPages("preReadingStart", "preReadingEnd", "preReadingPages"));
-document.getElementById("preReadingTitle").addEventListener("change", () => applyReadingContinuation("preReadingTitle", "preReadingStart", "preReadingEnd", "preReadingPages"));
 
 /* ---------- アプリに追加（手順ガイド） ---------- */
 function isStandalone() {

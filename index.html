@@ -12,14 +12,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stardy">
-  <link rel="stylesheet" href="style.css?v=68">
+  <link rel="stylesheet" href="style.css?v=69">
 </head>
 <body>
   <main class="wrap">
     <header class="topbar">
       <div class="topbar-title">
         <h1>Stardy</h1>
-        <span class="app-version">0.0.4</span>
+        <span class="app-version">0.0.5</span>
       </div>
       <button type="button" id="refreshBtn" class="header-action" aria-label="更新（新しいバージョンを確認して再読み込み）">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4"/></svg>
@@ -56,56 +56,6 @@
           <div class="tag-select-wrap">
             <span class="tag-select-label" aria-hidden="true">TAG</span>
             <select id="preTagSelect" class="tag-select-console" aria-label="タグ"></select>
-          </div>
-
-          <!-- 基本タグの追加入力（タイマー画面） -->
-          <div id="preDetailStudy" class="detail-form pre-detail hidden">
-            <label class="detail-field">学習内容
-              <input id="preStudyContent" type="text" maxlength="100" list="preStudyContentList" placeholder="教材名・科目名">
-              <datalist id="preStudyContentList"></datalist>
-            </label>
-            <div class="detail-row">
-              <label class="detail-field">開始点
-                <input id="preStudyFrom" type="text" maxlength="50" placeholder="第3章">
-              </label>
-              <span class="detail-arrow" aria-hidden="true">→</span>
-              <label class="detail-field">終了点
-                <input id="preStudyTo" type="text" maxlength="50" placeholder="p.120">
-              </label>
-            </div>
-          </div>
-
-          <div id="preDetailReading" class="detail-form pre-detail hidden">
-            <label class="detail-field">本のタイトル
-              <input id="preReadingTitle" type="text" maxlength="100" list="preReadingTitleList" placeholder="本のタイトル">
-              <datalist id="preReadingTitleList"></datalist>
-            </label>
-            <div class="detail-row">
-              <label class="detail-field">開始ページ
-                <input id="preReadingStart" type="number" min="0" step="1" inputmode="numeric" placeholder="1">
-              </label>
-              <span class="detail-arrow" aria-hidden="true">→</span>
-              <label class="detail-field">終了ページ
-                <input id="preReadingEnd" type="number" min="0" step="1" inputmode="numeric" placeholder="25">
-              </label>
-            </div>
-            <p id="preReadingPages" class="note"></p>
-          </div>
-
-          <div id="preDetailWork" class="detail-form pre-detail hidden">
-            <label class="detail-field">作業記録
-              <input id="preWorkRecord" type="text" maxlength="200" placeholder="やったこと">
-            </label>
-          </div>
-
-          <div id="preDetailExercise" class="detail-form pre-detail hidden">
-            <label class="detail-field">種目
-              <input id="preExerciseKind" type="text" maxlength="100" list="preExerciseKindList" placeholder="ランニング、筋トレ など">
-              <datalist id="preExerciseKindList"></datalist>
-            </label>
-            <label class="detail-field">内容
-              <input id="preExerciseContent" type="text" maxlength="200" placeholder="回数・距離など">
-            </label>
           </div>
         </div>
 
@@ -211,7 +161,7 @@
           </label>
           <button type="button" id="wipeBtn" class="btn danger">全データを削除</button>
         </div>
-        <p class="note version-label">Stardy 統合版 0.0.4</p>
+        <p class="note version-label">Stardy 統合版 0.0.5</p>
       </div>
     </section>
 
@@ -364,6 +314,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=68"></script>
+  <script src="app.js?v=69"></script>
 </body>
 </html>
