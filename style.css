@@ -957,13 +957,10 @@
 }
 
 * { box-sizing: border-box; }
+/* ダブルタップ／連打ズームを全要素で無効化（ピンチズームとスクロールは残る）。
+   個別要素に touch-action を指定する場合は、この基本ルールより後・詳細度で上書きすること */
+* { touch-action: manipulation; }
 html, body { margin: 0; padding: 0; }
-html { touch-action: manipulation; }
-/* ダブルタップ／連打ズームを全操作要素で無効化（ピンチズームは残る） */
-button, input, select, textarea, a, label,
-.tag-chip, .cal-cell, .chart-col, .tabs, .modal-close, [role="button"] {
-  touch-action: manipulation;
-}
 body {
   /* 全タブ共通の地の背景: 銀河のような宇宙（--space-image）。中央パネルの内側はパネル自身の背景を使う */
   background-color: #030510;
