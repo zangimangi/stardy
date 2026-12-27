@@ -1,7 +1,7 @@
 "use strict";
 
-/* Stardy 統合版（v63）
-   - ポモドーロタイマー＋記録。記録1分 = 1km の実距離で EARTH→NEPTUNE の航路を進む（倍率なし）
+/* Stardy 統合版（v64）
+   - ポモドーロタイマー＋記録。記録1分 = 1km で EARTH→NEPTUNE の航路を進む（倍率なし）。到達条件は累計集中時間ベースで、表示は km のみ
    - タグは基本タグ（勉強/読書/作業/運動・固定）と自作タグの2層制。開始前にタイマー画面のプルダウンで選択でき、基本タグは追加入力欄もタイマー画面に出る
    - セッション終了後の自動切替は設定でON/OFFできる（既定ON）
    - 航路の全体図は進捗タブに置く。タイマー画面は現在地＋次の天体＋進捗バーのみ
@@ -132,17 +132,22 @@ function toast(msg) {
 
 /* ---------- 星間航路（記録1分 = 1km、倍率なし） ---------- */
 const START_PLACE = { id: "earth", name: "EARTH", km: 0, color: "#3a7bd5", color2: "#7db3e8", desc: "地球" };
+/* 到達条件は累計集中時間ベース。km は「必要時間（分）を 1分=1km で換算した表示値」で、
+   画面表示は km のみ（時間での条件は表示しない）:
+   ISS 7時間=420 / 月 75時間=4,500 / 金星 200時間=12,000 / 火星 400時間=24,000 /
+   水星 700時間=42,000 / 太陽 1,000時間=60,000 / 木星 2,500時間=150,000 /
+   土星 5,000時間=300,000 / 天王星 7,500時間=450,000 / 海王星 10,000時間=600,000 */
 const DESTINATIONS = [
-  { id: "iss", name: "ISS", km: 400, color: "#9fd8e8", color2: "#e8f6ff", desc: "国際宇宙ステーション" },
-  { id: "moon", name: "MOON", km: 384400, color: "#b8bcc9", color2: "#eef0f5", desc: "月" },
-  { id: "venus", name: "VENUS", km: 41900000, color: "#d9a441", color2: "#f2d492", desc: "金星" },
-  { id: "mars", name: "MARS", km: 78300000, color: "#c1553b", color2: "#e08a63", desc: "火星" },
-  { id: "mercury", name: "MERCURY", km: 91600000, color: "#9a8f85", color2: "#c9beb2", desc: "水星" },
-  { id: "sun", name: "SUN", km: 149600000, color: "#e8760a", color2: "#ffc93a", desc: "太陽" },
-  { id: "jupiter", name: "JUPITER", km: 628000000, color: "#c89b6d", color2: "#e8d3ae", desc: "木星" },
-  { id: "saturn", name: "SATURN", km: 1275000000, color: "#cbb26a", color2: "#efe0b0", desc: "土星" },
-  { id: "uranus", name: "URANUS", km: 2720000000, color: "#5fb8b5", color2: "#a8e0dd", desc: "天王星" },
-  { id: "neptune", name: "NEPTUNE", km: 4350000000, color: "#3556c9", color2: "#7d9bf0", desc: "海王星" },
+  { id: "iss", name: "ISS", km: 420, color: "#9fd8e8", color2: "#e8f6ff", desc: "国際宇宙ステーション" },
+  { id: "moon", name: "MOON", km: 4500, color: "#b8bcc9", color2: "#eef0f5", desc: "月" },
+  { id: "venus", name: "VENUS", km: 12000, color: "#d9a441", color2: "#f2d492", desc: "金星" },
+  { id: "mars", name: "MARS", km: 24000, color: "#c1553b", color2: "#e08a63", desc: "火星" },
+  { id: "mercury", name: "MERCURY", km: 42000, color: "#9a8f85", color2: "#c9beb2", desc: "水星" },
+  { id: "sun", name: "SUN", km: 60000, color: "#e8760a", color2: "#ffc93a", desc: "太陽" },
+  { id: "jupiter", name: "JUPITER", km: 150000, color: "#c89b6d", color2: "#e8d3ae", desc: "木星" },
+  { id: "saturn", name: "SATURN", km: 300000, color: "#cbb26a", color2: "#efe0b0", desc: "土星" },
+  { id: "uranus", name: "URANUS", km: 450000, color: "#5fb8b5", color2: "#a8e0dd", desc: "天王星" },
+  { id: "neptune", name: "NEPTUNE", km: 600000, color: "#3556c9", color2: "#7d9bf0", desc: "海王星" },
 ];
 function totalStudyMinutes() {
   return state.records.reduce((a, r) => a + (r.durationSec || 0), 0) / 60;
@@ -193,30 +198,35 @@ function renderProgress() {
 }
 
 /* ---------- 記録の補助入力 ---------- */
-function detailText(r) {
+/* 記録の補助情報を「ラベル＋値」の行リストで返す（値がある項目だけ） */
+function detailLines(r) {
   const d = r.detail;
-  if (!d) return "";
-  const parts = [];
+  if (!d) return [];
+  const lines = [];
+  const add = (label, value) => { if (value) lines.push({ label, value: String(value) }); };
   if (d.type === "study") {
-    if (d.content) parts.push(d.content);
-    if (d.from || d.to) parts.push(`${d.from || ""} → ${d.to || ""}`);
-    if (d.memo) parts.push(d.memo);
+    add("学習内容", d.content);
+    if (d.from || d.to) lines.push({ label: "範囲", value: `${d.from || ""} → ${d.to || ""}` });
+    add("メモ", d.memo);
   } else if (d.type === "reading") {
-    if (d.title) parts.push(d.title);
-    if (d.startPage != null && d.endPage != null) parts.push(`p.${d.startPage} → p.${d.endPage}`);
-    if (d.pages != null) parts.push(`${d.pages}ページ`);
-    if (d.memo) parts.push(d.memo);
+    add("本", d.title);
+    if (d.startPage != null && d.endPage != null) {
+      lines.push({ label: "ページ", value: `p.${d.startPage} → p.${d.endPage}（${Math.max(0, d.endPage - d.startPage + 1)}ページ）` });
+    } else if (d.pages != null) {
+      lines.push({ label: "ページ", value: `${d.pages}ページ` });
+    }
+    add("メモ", d.memo);
   } else if (d.type === "work") {
-    if (d.record) parts.push(d.record);
-    if (d.memo) parts.push(d.memo);
+    add("作業記録", d.record);
+    add("メモ", d.memo);
   } else if (d.type === "exercise") {
-    if (d.kind) parts.push(d.kind);
-    if (d.content) parts.push(d.content);
-    if (d.memo) parts.push(d.memo);
-  } else if (d.memo) {
-    parts.push(d.memo);
+    add("種目", d.kind);
+    add("内容", d.content);
+    add("メモ", d.memo);
+  } else {
+    add("メモ", d.memo);
   }
-  return parts.join("　");
+  return lines;
 }
 function readingPagesTotal(records) {
   return records.reduce((sum, r) => {
@@ -684,12 +694,41 @@ function renderStats() {
     cum.textContent = "";
   }
 
-  renderGraph(y, m, filtered);
+  renderCharts(y, m, filtered, filterVal);
   renderCalendar(y, m, filtered);
   renderDayDetail();
 }
-function renderGraph(y, m, recs) {
+/* 折れ線グラフ（SVG）。series は日ごとの秒数（index 0 = 1日）。全グラフで maxSec を共有して目盛りを揃える */
+function lineChartSvg(series, maxSec, color) {
+  const n = series.length;
+  const W = n * 10, H = 100, base = H - 4;
+  const x = (i) => (i + 0.5) * 10;
+  const y = (sec) => (maxSec > 0 ? base - (sec / maxSec) * (H - 10) : base);
+  let inner = `<line x1="0" y1="${base}" x2="${W}" y2="${base}" stroke="#29343a" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+  if (maxSec > 0) {
+    const pts = series.map((s, i) => `${x(i)},${y(s).toFixed(1)}`).join(" ");
+    inner += `<polygon points="0,${base} ${pts} ${W},${base}" fill="${color}" fill-opacity="0.13" stroke="none"/>`;
+    inner += `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  return `<svg class="line-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${inner}</svg>`;
+}
+function chartBlockHtml(titleHtml, series, maxSec, color, daysInMonth) {
+  const yAxis = maxSec <= 0 ? "" : [1, 0.5, 0].map((f) => `<span>${fmtNum((maxSec / 60) * f)}分</span>`).join("");
+  const cols = series.map((_, i) =>
+    `<button type="button" class="chart-col" data-day="${i + 1}" aria-label="${i + 1}日"></button>`).join("");
+  const labels = [5, 10, 15, 20, 25, 30].filter((d) => d <= daysInMonth)
+    .map((d) => `<span class="chart-xlabel" style="left:${(((d - 0.5) / daysInMonth) * 100).toFixed(2)}%">${d}</span>`).join("");
+  return `<div class="chart-block">
+    <h4 class="chart-title">${titleHtml}</h4>
+    <div class="graph-frame">
+      <div class="graph-yaxis" aria-hidden="true">${yAxis}</div>
+      <div class="chart-plot">${lineChartSvg(series, maxSec, color)}<div class="chart-cols">${cols}</div><div class="chart-xlabels">${labels}</div></div>
+    </div>
+  </div>`;
+}
+function renderCharts(y, m, recs, filterVal) {
   const daysInMonth = new Date(y, m + 1, 0).getDate();
+  /* 日ごと × タグごとの秒数 */
   const byDay = new Map();
   for (const r of recs) {
     const d = parseDate(r.date).getDate();
@@ -697,30 +736,42 @@ function renderGraph(y, m, recs) {
     const key = effectiveTagId(r.tagId);
     byDay.get(d).set(key, (byDay.get(d).get(key) || 0) + r.durationSec);
   }
+  const totalSeries = Array.from({ length: daysInMonth }, (_, i) => {
+    const map = byDay.get(i + 1);
+    return map ? [...map.values()].reduce((a, b) => a + b, 0) : 0;
+  });
   let maxSec = 0;
-  for (const map of byDay.values()) {
-    const sum = [...map.values()].reduce((a, b) => a + b, 0);
-    if (sum > maxSec) maxSec = sum;
+  for (const s of totalSeries) if (s > maxSec) maxSec = s;
+
+  const tagOrder = [...allTags().map((t) => t.id), null];
+  const groups = new Map();
+  for (const r of recs) {
+    const key = effectiveTagId(r.tagId);
+    if (!groups.has(key)) groups.set(key, new Array(daysInMonth).fill(0));
+    groups.get(key)[parseDate(r.date).getDate() - 1] += r.durationSec;
   }
-  const yAxis = document.getElementById("graphYAxis");
-  yAxis.innerHTML = maxSec <= 0 ? "" : [1, 0.5, 0].map((f) => `<span>${fmtNum((maxSec / 60) * f)}分</span>`).join("");
-  const graph = document.getElementById("monthGraph");
-  let html = "";
-  for (let d = 1; d <= daysInMonth; d++) {
-    const map = byDay.get(d);
-    let bar;
-    if (map && maxSec > 0) {
-      const segs = [...map.entries()].map(([tagId, sec]) =>
-        `<span class="bar-seg" style="height:${(sec / maxSec) * 100}%;background:${tagById(tagId).color}"></span>`).join("");
-      bar = `<div class="bar">${segs}</div>`;
-    } else {
-      bar = `<div class="bar empty"></div>`;
+  const orderedKeys = tagOrder.filter((k) => groups.has(k));
+
+  let firstTitle, firstColor;
+  if (filterVal === "") { firstTitle = "全体"; firstColor = "#80c69a"; }
+  else if (filterVal === "__none") { firstTitle = "タグなし"; firstColor = tagById(null).color; }
+  else { const t = tagById(filterVal); firstTitle = esc(t.name); firstColor = t.color; }
+
+  let html = chartBlockHtml(
+    `<span class="tag-dot" style="background:${firstColor}"></span>${firstTitle}`,
+    totalSeries, maxSec, firstColor, daysInMonth);
+  /* 「すべて」のときだけ、記録のあるタグごとのグラフを全体の下に並べる（2タグ以上ある場合） */
+  if (filterVal === "" && orderedKeys.length >= 2) {
+    for (const key of orderedKeys) {
+      const t = tagById(key);
+      html += chartBlockHtml(
+        `<span class="tag-dot" style="background:${t.color}"></span>${esc(t.name)}`,
+        groups.get(key), maxSec, t.color, daysInMonth);
     }
-    const label = [5, 10, 15, 20, 25, 30].includes(d) ? String(d) : "";
-    html += `<button type="button" class="bar-col" data-day="${d}" aria-label="${d}日">${bar}<span class="bar-label">${label}</span></button>`;
   }
-  graph.innerHTML = html;
-  graph.querySelectorAll(".bar-col").forEach((btn) => {
+  const area = document.getElementById("tagCharts");
+  area.innerHTML = html;
+  area.querySelectorAll(".chart-col").forEach((btn) => {
     btn.addEventListener("click", () => {
       selectedDay = fmtDate(new Date(y, m, Number(btn.dataset.day)));
       renderDayDetail();
@@ -773,18 +824,24 @@ function renderDayDetail() {
   document.getElementById("dayDetailTitle").textContent = `${d.getMonth() + 1}月${d.getDate()}日の記録`;
   const list = document.getElementById("dayRecords");
   document.getElementById("dayEmpty").style.display = recs.length ? "none" : "";
+  list.style.display = recs.length ? "" : "none";
+  list.scrollTop = 0;
   list.innerHTML = recs.map((r) => {
     const tag = tagById(effectiveTagId(r.tagId));
-    const detail = detailText(r);
+    const lines = detailLines(r);
     const time = r.endedAt ? new Date(r.endedAt) : null;
     const timeStr = time && !Number.isNaN(time.getTime()) ? `${String(time.getHours()).padStart(2, "0")}:${String(time.getMinutes()).padStart(2, "0")}` : "";
+    const detailsHtml = lines.length
+      ? `<span class="rec-details">${lines.map((l) =>
+          `<span class="rec-detail-line"><span class="rec-detail-label">${esc(l.label)}</span><span class="rec-detail-value">${esc(l.value)}</span></span>`).join("")}</span>`
+      : "";
     return `<li class="record-item">
       <span class="tag-dot" style="background:${tag.color}"></span>
       <span class="rec-main"><span class="rec-tag">${esc(tag.name)}</span>
       <span class="rec-dur">${formatDuration(r.durationSec)}</span>
       ${r.cycles ? `<span class="rec-time">${r.cycles}サイクル</span>` : ""}
       ${timeStr ? `<span class="rec-time">${timeStr}</span>` : ""}
-      ${detail ? `<span class="rec-detail">${esc(detail)}</span>` : ""}</span>
+      ${detailsHtml}</span>
     </li>`;
   }).join("");
 }

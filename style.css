@@ -11,6 +11,48 @@
   --danger: #e08a7a;
   --ring-track: #232d31;
   --shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  /* 宇宙背景（全タブの地＋進捗タブで共有）: 3層の星空タイル＋銀河の帯＋星雲。
+     background-image / background-size の組として使う */
+  --space-image:
+    radial-gradient(1.5px 1.5px at 22px 34px, rgba(255, 255, 255, 0.9) 50%, transparent 51%),
+    radial-gradient(1px 1px at 130px 90px, rgba(255, 255, 255, 0.6) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 210px 40px, rgba(190, 220, 255, 0.8) 50%, transparent 51%),
+    radial-gradient(1px 1px at 300px 120px, rgba(255, 255, 255, 0.5) 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 70px 160px, rgba(255, 255, 255, 0.75) 50%, transparent 51%),
+    radial-gradient(1px 1px at 250px 200px, rgba(255, 244, 214, 0.7) 50%, transparent 51%),
+    radial-gradient(1px 1px at 180px 190px, rgba(255, 255, 255, 0.55) 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 90px 230px, rgba(200, 225, 255, 0.7) 50%, transparent 51%),
+    radial-gradient(1px 1px at 320px 60px, rgba(255, 255, 255, 0.65) 50%, transparent 51%),
+    radial-gradient(1px 1px at 40px 100px, rgba(255, 240, 210, 0.5) 50%, transparent 51%),
+    radial-gradient(1px 1px at 30px 20px, rgba(255, 255, 255, 0.5) 50%, transparent 51%),
+    radial-gradient(1px 1px at 70px 120px, rgba(255, 255, 255, 0.45) 50%, transparent 51%),
+    radial-gradient(1.1px 1.1px at 110px 60px, rgba(190, 215, 255, 0.6) 50%, transparent 51%),
+    radial-gradient(1px 1px at 150px 150px, rgba(255, 255, 255, 0.4) 50%, transparent 51%),
+    radial-gradient(1px 1px at 190px 30px, rgba(255, 255, 255, 0.55) 50%, transparent 51%),
+    radial-gradient(0.9px 0.9px at 200px 100px, rgba(255, 255, 255, 0.35) 50%, transparent 51%),
+    radial-gradient(1px 1px at 55px 80px, rgba(255, 244, 214, 0.4) 50%, transparent 51%),
+    radial-gradient(1px 1px at 135px 170px, rgba(255, 255, 255, 0.5) 50%, transparent 51%),
+    radial-gradient(2px 2px at 120px 300px, rgba(255, 255, 255, 0.95) 50%, transparent 51%),
+    radial-gradient(1.8px 1.8px at 430px 120px, rgba(210, 230, 255, 0.9) 50%, transparent 51%),
+    radial-gradient(2.2px 2.2px at 300px 380px, rgba(255, 244, 214, 0.85) 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 500px 300px, rgba(255, 255, 255, 0.8) 50%, transparent 51%),
+    linear-gradient(118deg, transparent 42%, rgba(235, 238, 255, 0.13) 50%, transparent 58%),
+    linear-gradient(118deg, transparent 26%, rgba(148, 168, 255, 0.10) 40%, rgba(226, 222, 255, 0.20) 50%, rgba(164, 150, 255, 0.12) 60%, transparent 74%),
+    radial-gradient(ellipse 30% 14% at 30% 30%, rgba(180, 195, 255, 0.18), transparent 70%),
+    radial-gradient(ellipse 36% 16% at 55% 52%, rgba(205, 195, 255, 0.16), transparent 70%),
+    radial-gradient(ellipse 28% 12% at 76% 72%, rgba(170, 190, 255, 0.15), transparent 70%),
+    radial-gradient(ellipse 90% 45% at 80% -10%, rgba(64, 96, 178, 0.35), transparent 60%),
+    radial-gradient(ellipse 55% 30% at 15% 20%, rgba(104, 74, 178, 0.22), transparent 65%),
+    radial-gradient(ellipse 70% 40% at 10% 110%, rgba(38, 84, 72, 0.30), transparent 60%),
+    linear-gradient(180deg, #030510 0%, #081226 55%, #04060f 100%);
+  --space-size:
+    340px 260px, 340px 260px, 340px 260px, 340px 260px, 340px 260px,
+    340px 260px, 340px 260px, 340px 260px, 340px 260px, 340px 260px,
+    220px 180px, 220px 180px, 220px 180px, 220px 180px,
+    220px 180px, 220px 180px, 220px 180px, 220px 180px,
+    560px 440px, 560px 440px, 560px 440px, 560px 440px,
+    100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%,
+    100% 100%, 100% 100%, 100% 100%, 100% 100%;
 }
 
 * { box-sizing: border-box; }
@@ -18,23 +60,14 @@ html, body { margin: 0; padding: 0; }
 html { touch-action: manipulation; }
 /* ダブルタップ／連打ズームを全操作要素で無効化（ピンチズームは残る） */
 button, input, select, textarea, a, label,
-.tag-chip, .cal-cell, .bar-col, .tabs, .modal-close, [role="button"] {
+.tag-chip, .cal-cell, .chart-col, .tabs, .modal-close, [role="button"] {
   touch-action: manipulation;
 }
 body {
-  /* 全タブ共通の地の背景: 宇宙（星空＋星雲）。中央パネルの内側はパネル自身の背景を使う */
-  background-color: #04060e;
-  background-image:
-    radial-gradient(1.5px 1.5px at 22px 34px, rgba(255, 255, 255, 0.9) 50%, transparent 51%),
-    radial-gradient(1px 1px at 130px 90px, rgba(255, 255, 255, 0.6) 50%, transparent 51%),
-    radial-gradient(1.2px 1.2px at 210px 40px, rgba(190, 220, 255, 0.8) 50%, transparent 51%),
-    radial-gradient(1px 1px at 300px 120px, rgba(255, 255, 255, 0.5) 50%, transparent 51%),
-    radial-gradient(1.6px 1.6px at 70px 160px, rgba(255, 255, 255, 0.75) 50%, transparent 51%),
-    radial-gradient(1px 1px at 250px 200px, rgba(255, 244, 214, 0.7) 50%, transparent 51%),
-    radial-gradient(ellipse 90% 45% at 80% -10%, rgba(64, 96, 178, 0.35), transparent 60%),
-    radial-gradient(ellipse 70% 40% at 10% 110%, rgba(38, 84, 72, 0.3), transparent 60%),
-    linear-gradient(180deg, #04060e 0%, #081020 55%, #05080f 100%);
-  background-size: 340px 260px, 340px 260px, 340px 260px, 340px 260px, 340px 260px, 340px 260px, 100% 100%, 100% 100%, 100% 100%;
+  /* 全タブ共通の地の背景: 銀河のような宇宙（--space-image）。中央パネルの内側はパネル自身の背景を使う */
+  background-color: #030510;
+  background-image: var(--space-image);
+  background-size: var(--space-size);
   background-attachment: fixed;
   color: var(--text);
   font-family: "SF Mono", "Menlo", "Consolas", "Hiragino Kaku Gothic ProN", monospace;
@@ -192,19 +225,11 @@ input, select, textarea { font-size: 16px; }
 .tag-select-console:active { transform: translateY(1px); }
 .pre-detail { width: 100%; max-width: 420px; margin: 2px auto 0; }
 
-/* 進捗タブ: 宇宙の背景（星空はCSSグラデーションで表現） */
+/* 進捗タブ: 宇宙の背景（全タブの地と共通の --space-image） */
 .route-panel {
-  background:
-    radial-gradient(1.5px 1.5px at 22px 34px, rgba(255, 255, 255, 0.9) 50%, transparent 51%),
-    radial-gradient(1px 1px at 130px 90px, rgba(255, 255, 255, 0.6) 50%, transparent 51%),
-    radial-gradient(1.2px 1.2px at 210px 40px, rgba(190, 220, 255, 0.8) 50%, transparent 51%),
-    radial-gradient(1px 1px at 300px 120px, rgba(255, 255, 255, 0.5) 50%, transparent 51%),
-    radial-gradient(1.6px 1.6px at 70px 160px, rgba(255, 255, 255, 0.75) 50%, transparent 51%),
-    radial-gradient(1px 1px at 250px 200px, rgba(255, 244, 214, 0.7) 50%, transparent 51%),
-    radial-gradient(ellipse 90% 45% at 80% -10%, rgba(64, 96, 178, 0.35), transparent 60%),
-    radial-gradient(ellipse 70% 40% at 10% 110%, rgba(38, 84, 72, 0.3), transparent 60%),
-    linear-gradient(180deg, #04060e 0%, #081020 55%, #05080f 100%);
-  background-size: 340px 260px, 340px 260px, 340px 260px, 340px 260px, 340px 260px, 340px 260px, 100% 100%, 100% 100%, 100% 100%;
+  background-color: #030510;
+  background-image: var(--space-image);
+  background-size: var(--space-size);
   border-color: #22304a;
 }
 .route-panel .route-row { background: rgba(9, 14, 24, 0.55); }
@@ -280,14 +305,17 @@ input, select, textarea { font-size: 16px; }
 .filter-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .field-label { font-size: 13px; color: var(--muted); }
 .tag-select { flex: 1; padding: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; min-height: 44px; }
-.graph-frame { display: flex; gap: 6px; height: 150px; margin-top: 6px; }
-.graph-yaxis { display: flex; flex-direction: column; justify-content: space-between; font-size: 10px; color: var(--muted); text-align: right; min-width: 34px; padding-bottom: 18px; }
-.month-graph { flex: 1; display: flex; align-items: stretch; gap: 1px; }
-.bar-col { flex: 1; background: none; border: none; padding: 0; display: flex; flex-direction: column; cursor: pointer; min-width: 0; }
-.bar { flex: 1; display: flex; flex-direction: column-reverse; justify-content: flex-start; width: 100%; }
-.bar.empty { border-bottom: 1px solid var(--border); }
-.bar-seg { display: block; width: 100%; }
-.bar-label { font-size: 9px; color: var(--muted); height: 16px; line-height: 16px; text-align: center; }
+.tag-charts { display: flex; flex-direction: column; gap: 18px; margin-top: 6px; }
+.chart-block { margin: 0; }
+.chart-title { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--text); }
+.graph-frame { display: flex; gap: 6px; }
+.graph-yaxis { display: flex; flex-direction: column; justify-content: space-between; font-size: 10px; color: var(--muted); text-align: right; min-width: 34px; height: 132px; }
+.chart-plot { flex: 1; position: relative; height: 150px; min-width: 0; }
+.line-chart { position: absolute; top: 0; left: 0; width: 100%; height: 132px; display: block; }
+.chart-cols { position: absolute; top: 0; left: 0; right: 0; height: 132px; display: flex; }
+.chart-col { flex: 1; background: none; border: none; padding: 0; cursor: pointer; min-width: 0; }
+.chart-xlabels { position: absolute; top: 134px; left: 0; right: 0; height: 16px; }
+.chart-xlabel { position: absolute; transform: translateX(-50%); font-size: 9px; color: var(--muted); line-height: 16px; }
 .graph-tooltip { background: var(--surface-2); border: 1px solid var(--border); padding: 8px 10px; margin-top: 8px; font-size: 13px; }
 .tip-row { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; }
 .tag-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
@@ -307,13 +335,26 @@ input, select, textarea { font-size: 16px; }
 .cal-cell.today .cal-day { color: var(--accent); font-weight: 700; }
 .cal-day { font-size: 12px; }
 .cal-min { font-size: 10px; color: var(--accent); }
-.record-list { list-style: none; margin: 0; padding: 0; }
+/* 日別詳細の記録リスト: 記録5〜6件分の高さで上限を切り、超えた分は枠内スクロール */
+.record-list {
+  list-style: none; margin: 0; padding: 0 10px;
+  max-height: 336px; overflow-y: auto;
+  border: 1px solid var(--border); border-radius: 4px;
+  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+}
+.record-list::-webkit-scrollbar { width: 6px; }
+.record-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.record-list::-webkit-scrollbar-track { background: transparent; }
 .record-item { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.record-item:last-child { border-bottom: none; }
 .rec-main { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .rec-tag { font-weight: 700; font-size: 14px; }
 .rec-dur { font-size: 14px; }
 .rec-time { font-size: 12px; color: var(--muted); }
-.rec-detail { font-size: 13px; color: var(--text); flex-basis: 100%; }
+.rec-details { flex-basis: 100%; display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
+.rec-detail-line { display: flex; gap: 8px; font-size: 13px; }
+.rec-detail-label { flex: none; min-width: 4.5em; color: var(--muted); font-size: 12px; }
+.rec-detail-value { color: var(--text); overflow-wrap: anywhere; }
 
 /* ---------- 設定 ---------- */
 .settings-card {
