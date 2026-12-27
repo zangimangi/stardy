@@ -12,12 +12,18 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stardy">
-  <link rel="stylesheet" href="style.css?v=61">
+  <link rel="stylesheet" href="style.css?v=62">
 </head>
 <body>
   <main class="wrap">
     <header class="topbar">
-      <h1>Stardy</h1>
+      <div class="topbar-title">
+        <h1>Stardy</h1>
+        <span class="app-version">0.0.0</span>
+      </div>
+      <button type="button" id="refreshBtn" class="header-action" aria-label="更新（新しいバージョンを確認して再読み込み）">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4"/></svg>
+      </button>
     </header>
 
     <!-- タイマー -->
@@ -25,9 +31,6 @@
       <aside class="timer-route" aria-label="累計距離と進行路">
         <div id="progressSummary" class="progress-summary"></div>
       </aside>
-      <div class="timer-tag-select">
-        <div id="preTagChips" class="tag-chips pre-tag-chips" role="radiogroup" aria-label="タグ"></div>
-      </div>
       <div class="timer-main">
         <div class="timer-settings">
           <label>集中
@@ -49,11 +52,73 @@
           </div>
         </div>
 
+        <div class="timer-tag-block">
+          <div class="tag-select-wrap">
+            <span class="tag-select-label" aria-hidden="true">TAG</span>
+            <select id="preTagSelect" class="tag-select-console" aria-label="タグ"></select>
+          </div>
+
+          <!-- 基本タグの追加入力（タイマー画面） -->
+          <div id="preDetailStudy" class="detail-form pre-detail hidden">
+            <label class="detail-field">学習内容
+              <input id="preStudyContent" type="text" maxlength="100" list="preStudyContentList" placeholder="教材名・科目名">
+              <datalist id="preStudyContentList"></datalist>
+            </label>
+            <div class="detail-row">
+              <label class="detail-field">開始点
+                <input id="preStudyFrom" type="text" maxlength="50" placeholder="第3章">
+              </label>
+              <span class="detail-arrow" aria-hidden="true">→</span>
+              <label class="detail-field">終了点
+                <input id="preStudyTo" type="text" maxlength="50" placeholder="p.120">
+              </label>
+            </div>
+          </div>
+
+          <div id="preDetailReading" class="detail-form pre-detail hidden">
+            <label class="detail-field">本のタイトル
+              <input id="preReadingTitle" type="text" maxlength="100" list="preReadingTitleList" placeholder="本のタイトル">
+              <datalist id="preReadingTitleList"></datalist>
+            </label>
+            <div class="detail-row">
+              <label class="detail-field">開始ページ
+                <input id="preReadingStart" type="number" min="0" step="1" inputmode="numeric" placeholder="1">
+              </label>
+              <span class="detail-arrow" aria-hidden="true">→</span>
+              <label class="detail-field">終了ページ
+                <input id="preReadingEnd" type="number" min="0" step="1" inputmode="numeric" placeholder="25">
+              </label>
+            </div>
+            <p id="preReadingPages" class="note"></p>
+          </div>
+
+          <div id="preDetailWork" class="detail-form pre-detail hidden">
+            <label class="detail-field">作業記録
+              <input id="preWorkRecord" type="text" maxlength="200" placeholder="やったこと">
+            </label>
+          </div>
+
+          <div id="preDetailExercise" class="detail-form pre-detail hidden">
+            <label class="detail-field">種目
+              <input id="preExerciseKind" type="text" maxlength="100" list="preExerciseKindList" placeholder="ランニング、筋トレ など">
+              <datalist id="preExerciseKindList"></datalist>
+            </label>
+            <label class="detail-field">内容
+              <input id="preExerciseContent" type="text" maxlength="200" placeholder="回数・距離など">
+            </label>
+          </div>
+        </div>
+
         <div class="timer-actions">
           <button type="button" id="startPauseBtn" class="btn primary">スタート</button>
           <button type="button" id="finishBtn" class="btn go" disabled>終了して記録</button>
           <button type="button" id="resetBtn" class="btn ghost">リセット</button>
         </div>
+
+        <label class="switch-row wake-row">
+          <span>画面スリープ防止</span>
+          <input id="wakeLockToggle" type="checkbox">
+        </label>
       </div>
     </section>
 
@@ -99,9 +164,9 @@
       </div>
     </section>
 
-    <!-- 設定 -->
-    <section id="panel-settings" class="panel hidden" data-panel="settings">
-      <h2>設定</h2>
+    <!-- タグ -->
+    <section id="panel-tags" class="panel hidden" data-panel="tags">
+      <h2>タグ</h2>
 
       <div class="settings-card">
         <h3>タグ管理</h3>
@@ -112,6 +177,19 @@
           <button type="submit" class="btn primary">タグ追加</button>
         </form>
         <p class="note">基本タグ（勉強／読書／作業／運動）は固定で、削除できません。タグを削除しても過去の記録は残り、タグ無しの記録とまとめて「タグなし」として集計・表示されます。</p>
+      </div>
+    </section>
+
+    <!-- 設定 -->
+    <section id="panel-settings" class="panel hidden" data-panel="settings">
+      <h2>設定</h2>
+
+      <div class="settings-card">
+        <h3>タイマー設定</h3>
+        <label class="switch-row">
+          <span>セッション終了後に自動で次へ切り替える</span>
+          <input id="autoAdvanceToggle" type="checkbox" checked>
+        </label>
       </div>
 
       <div class="settings-card">
@@ -138,7 +216,7 @@
           </label>
           <button type="button" id="wipeBtn" class="btn danger">全データを削除</button>
         </div>
-        <p class="note version-label">Stardy 統合版 v61</p>
+        <p class="note version-label">Stardy 統合版 0.0.0</p>
       </div>
     </section>
 
@@ -279,18 +357,18 @@
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
       統計
     </button>
+    <button type="button" data-tab="tags">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.6 2.6 21.4 11.4a2 2 0 0 1 0 2.8l-7.2 7.2a2 2 0 0 1-2.8 0L2.6 12.6A2 2 0 0 1 2 11.2V4a2 2 0 0 1 2-2h7.2a2 2 0 0 1 1.4.6z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg>
+      タグ
+    </button>
     <button type="button" data-tab="settings">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v5M12 18.2v5M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
       設定
-    </button>
-    <button type="button" id="refreshBtn" class="tab-action" aria-label="更新（新しいバージョンを確認して再読み込み）">
-      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4"/></svg>
-      更新
     </button>
   </nav>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=61"></script>
+  <script src="app.js?v=62"></script>
 </body>
 </html>

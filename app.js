@@ -1,8 +1,9 @@
 "use strict";
 
-/* Stardy 統合版（v61）
+/* Stardy 統合版（v62）
    - ポモドーロタイマー＋記録。記録1分 = 1km の実距離で EARTH→NEPTUNE の航路を進む（倍率なし）
-   - タグは基本タグ（勉強/読書/作業/運動・固定）と自作タグの2層制。開始前にタイマー画面で選択できる
+   - タグは基本タグ（勉強/読書/作業/運動・固定）と自作タグの2層制。開始前にタイマー画面のプルダウンで選択でき、基本タグは追加入力欄もタイマー画面に出る
+   - セッション終了後の自動切替は設定でON/OFFできる（既定ON）
    - 航路の全体図は進捗タブに置く。タイマー画面は現在地＋次の天体＋進捗バーのみ
    - 削除済み: スキルツリー/ブースト/SP、デイリー、背景テーマ、レベル/XP/ストリーク */
 
@@ -24,7 +25,7 @@ function uid() {
 function defaultState() {
   return {
     version: 2,
-    settings: { focusMin: 25, breakMin: 5, sound: true },
+    settings: { focusMin: 25, breakMin: 5, sound: true, autoAdvance: true, wakeLock: false },
     tags: [], // 自作タグのみ。基本タグは BUILTIN_TAGS が正
     selectedTagId: null,
     records: [], // {id, date, tagId, durationSec, cycles, endedAt, detail}
@@ -42,6 +43,8 @@ function sanitizeState(parsed) {
     if (Number.isFinite(f) && f >= 1 && f <= 300) s.settings.focusMin = Math.floor(f);
     if (Number.isFinite(b) && b >= 1 && b <= 120) s.settings.breakMin = Math.floor(b);
     s.settings.sound = parsed.settings.sound !== false;
+    s.settings.autoAdvance = parsed.settings.autoAdvance !== false;
+    s.settings.wakeLock = parsed.settings.wakeLock === true;
   }
   if (Array.isArray(parsed.tags)) {
     s.tags = parsed.tags
@@ -274,6 +277,7 @@ function resetTimer() {
   timer.sessionFocusSec = 0;
   timer.cycles = 0;
   renderTimer();
+  updateWakeLock();
 }
 let audioCtx = null;
 function beep() {
@@ -294,6 +298,32 @@ function beep() {
     });
   } catch { /* 音が出ない環境では無視 */ }
 }
+/* ---------- 画面スリープ防止（Screen Wake Lock） ---------- */
+let wakeLockSentinel = null;
+let wakeLockFailed = false; // 取得に失敗したら、開始し直し／再表示までは再試行しない
+async function updateWakeLock() {
+  const want = state.settings.wakeLock && timer.running && "wakeLock" in navigator && !wakeLockFailed;
+  if (want && !wakeLockSentinel) {
+    try {
+      wakeLockSentinel = await navigator.wakeLock.request("screen");
+      wakeLockSentinel.addEventListener("release", () => { wakeLockSentinel = null; });
+    } catch {
+      // 非対応・非表示などでは取得できない。タイマー動作には影響させない
+      wakeLockSentinel = null;
+      wakeLockFailed = true;
+    }
+  } else if (!want && wakeLockSentinel) {
+    try { await wakeLockSentinel.release(); } catch { /* 解放済みなら無視 */ }
+    wakeLockSentinel = null;
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && timer.running && state.settings.wakeLock) {
+    wakeLockFailed = false;
+    updateWakeLock();
+  }
+});
+
 function tick() {
   if (!timer.running) return;
   let remaining = currentRemaining();
@@ -306,6 +336,15 @@ function tick() {
     beep();
     timer.phase = timer.phase === "focus" ? "break" : "focus";
     timer.phaseTotalSec = phaseMinutes(timer.phase) * 60;
+    if (!state.settings.autoAdvance) {
+      // 自動切替OFF: 終了音だけ鳴らし、次フェーズを用意してその場で停止する（開始は手動）
+      timer.running = false;
+      timer.endsAt = null;
+      timer.remainingSec = timer.phaseTotalSec;
+      renderTimer();
+      updateWakeLock();
+      return;
+    }
     timer.endsAt += timer.phaseTotalSec * 1000;
     remaining = Math.max(0, Math.round((timer.endsAt - Date.now()) / 1000));
   }
@@ -337,8 +376,10 @@ document.getElementById("startPauseBtn").addEventListener("click", () => {
     timer.started = true;
     timer.running = true;
     timer.endsAt = Date.now() + timer.remainingSec * 1000;
+    wakeLockFailed = false;
   }
   renderTimer();
+  updateWakeLock();
 });
 document.getElementById("resetBtn").addEventListener("click", resetTimer);
 function bindMinuteInput(id, key) {
@@ -372,14 +413,42 @@ function openTagModal() {
   renderTagChips();
   fillDatalists();
   clearDetailForms();
+  prefillDetailFromPre();
   syncDetailForm();
   document.getElementById("tagModal").classList.remove("hidden");
 }
+/* タイマー画面の追加入力欄で入力した内容を、記録ポップアップの初期値として引き継ぐ */
+function prefillDetailFromPre() {
+  const kind = selectedKind();
+  const set = (id, srcId) => { document.getElementById(id).value = document.getElementById(srcId).value; };
+  if (kind === "study") {
+    set("studyContent", "preStudyContent");
+    set("studyFrom", "preStudyFrom");
+    set("studyTo", "preStudyTo");
+  } else if (kind === "reading") {
+    set("readingTitle", "preReadingTitle");
+    set("readingStart", "preReadingStart");
+    set("readingEnd", "preReadingEnd");
+    updateReadingPages();
+    applyReadingContinuation("readingTitle", "readingStart", "readingEnd", "readingPages");
+  } else if (kind === "work") {
+    set("workRecord", "preWorkRecord");
+  } else if (kind === "exercise") {
+    set("exerciseKind", "preExerciseKind");
+    set("exerciseContent", "preExerciseContent");
+  }
+}
 function closeTagModal() { document.getElementById("tagModal").classList.add("hidden"); }
 function fillDatalists() {
-  document.getElementById("studyContentList").innerHTML = pastValues("study", "content").map((v) => `<option value="${esc(v)}">`).join("");
-  document.getElementById("readingTitleList").innerHTML = pastValues("reading", "title").map((v) => `<option value="${esc(v)}">`).join("");
-  document.getElementById("exerciseKindList").innerHTML = pastValues("exercise", "kind").map((v) => `<option value="${esc(v)}">`).join("");
+  const study = pastValues("study", "content").map((v) => `<option value="${esc(v)}">`).join("");
+  const reading = pastValues("reading", "title").map((v) => `<option value="${esc(v)}">`).join("");
+  const exercise = pastValues("exercise", "kind").map((v) => `<option value="${esc(v)}">`).join("");
+  document.getElementById("studyContentList").innerHTML = study;
+  document.getElementById("preStudyContentList").innerHTML = study;
+  document.getElementById("readingTitleList").innerHTML = reading;
+  document.getElementById("preReadingTitleList").innerHTML = reading;
+  document.getElementById("exerciseKindList").innerHTML = exercise;
+  document.getElementById("preExerciseKindList").innerHTML = exercise;
 }
 function clearDetailForms() {
   for (const id of ["studyContent", "studyFrom", "studyTo", "studyMemo", "readingTitle", "readingMemo", "workRecord", "workMemo", "exerciseKind", "exerciseContent", "exerciseMemo", "plainMemo"]) {
@@ -416,20 +485,25 @@ function syncDetailForm() {
   document.getElementById("detailExercise").classList.toggle("hidden", kind !== "exercise");
   document.getElementById("detailPlain").classList.toggle("hidden", kind !== "plain");
 }
-function updateReadingPages() {
-  const s = document.getElementById("readingStart").value;
-  const e = document.getElementById("readingEnd").value;
-  const el = document.getElementById("readingPages");
+function updateReadingPages(startId = "readingStart", endId = "readingEnd", noteId = "readingPages") {
+  const s = document.getElementById(startId).value;
+  const e = document.getElementById(endId).value;
+  const el = document.getElementById(noteId);
   el.textContent = s !== "" && e !== "" && Number(e) >= Number(s) ? `読んだページ数: ${Number(e) - Number(s) + 1}ページ` : "";
 }
-document.getElementById("readingStart").addEventListener("input", updateReadingPages);
-document.getElementById("readingEnd").addEventListener("input", updateReadingPages);
-document.getElementById("readingTitle").addEventListener("change", (e) => {
-  const startEl = document.getElementById("readingStart");
+/* 続き補助: 同じ本の前回記録があれば開始ページに前回終了+1を入れる（開始ページが空のときだけ） */
+function applyReadingContinuation(titleId, startId, endId, noteId) {
+  const startEl = document.getElementById(startId);
   if (startEl.value !== "") return;
-  const last = lastEndPageForTitle(e.target.value);
-  if (last != null) { startEl.value = String(last + 1); updateReadingPages(); }
-});
+  const last = lastEndPageForTitle(document.getElementById(titleId).value);
+  if (last != null) {
+    startEl.value = String(last + 1);
+    updateReadingPages(startId, endId, noteId);
+  }
+}
+document.getElementById("readingStart").addEventListener("input", () => updateReadingPages());
+document.getElementById("readingEnd").addEventListener("input", () => updateReadingPages());
+document.getElementById("readingTitle").addEventListener("change", () => applyReadingContinuation("readingTitle", "readingStart", "readingEnd", "readingPages"));
 function buildDetail() {
   const kind = selectedKind();
   const val = (id) => document.getElementById(id).value.trim();
@@ -480,7 +554,7 @@ document.getElementById("tagModalRecordBtn").addEventListener("click", () => {
   resetTimer();
   renderProgress();
   renderStats();
-  renderPreTagChips();
+  renderPreTagSelect();
   toast("記録しました");
 });
 document.getElementById("tagModalCancelBtn").addEventListener("click", closeTagModal);
@@ -497,26 +571,40 @@ document.getElementById("tagModalForm").addEventListener("submit", (e) => {
   renderTagChips();
   syncDetailForm();
   renderTagManage();
-  renderPreTagChips();
+  renderPreTagSelect();
 });
 
-/* ---------- 開始前のタグ選択（タイマー画面） ---------- */
-function renderPreTagChips() {
-  const wrap = document.getElementById("preTagChips");
+/* ---------- 開始前のタグ選択（タイマー画面のプルダウン） ---------- */
+function renderPreTagSelect() {
+  const sel = document.getElementById("preTagSelect");
   const selected = effectiveTagId(state.selectedTagId);
-  const chips = [...allTags(), NO_TAG];
-  wrap.innerHTML = chips.map((t) => {
-    const sel = selected === t.id;
-    return `<button type="button" class="tag-chip ${sel ? "selected" : ""}" data-pre-tag-id="${t.id ?? ""}" role="radio" aria-checked="${sel}"><span class="tag-dot" style="background:${t.color}"></span>${esc(t.name)}</button>`;
-  }).join("");
-  wrap.querySelectorAll("[data-pre-tag-id]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.selectedTagId = btn.dataset.preTagId === "" ? null : btn.dataset.preTagId;
-      save();
-      renderPreTagChips();
-    });
-  });
+  sel.innerHTML = allTags().map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join("") +
+    `<option value="">${NO_TAG.name}</option>`;
+  sel.value = selected == null ? "" : selected;
+  syncPreDetailForm();
 }
+function preTagKind() {
+  const id = effectiveTagId(state.selectedTagId);
+  if (id == null) return "plain";
+  return tagById(id).builtin || "plain";
+}
+/* 基本タグ選択時だけ、そのタグの追加入力欄をタイマー画面に出す */
+function syncPreDetailForm() {
+  const kind = preTagKind();
+  document.getElementById("preDetailStudy").classList.toggle("hidden", kind !== "study");
+  document.getElementById("preDetailReading").classList.toggle("hidden", kind !== "reading");
+  document.getElementById("preDetailWork").classList.toggle("hidden", kind !== "work");
+  document.getElementById("preDetailExercise").classList.toggle("hidden", kind !== "exercise");
+}
+document.getElementById("preTagSelect").addEventListener("change", (e) => {
+  state.selectedTagId = e.target.value === "" ? null : e.target.value;
+  save();
+  syncPreDetailForm();
+  applyReadingContinuation("preReadingTitle", "preReadingStart", "preReadingEnd", "preReadingPages");
+});
+document.getElementById("preReadingStart").addEventListener("input", () => updateReadingPages("preReadingStart", "preReadingEnd", "preReadingPages"));
+document.getElementById("preReadingEnd").addEventListener("input", () => updateReadingPages("preReadingStart", "preReadingEnd", "preReadingPages"));
+document.getElementById("preReadingTitle").addEventListener("change", () => applyReadingContinuation("preReadingTitle", "preReadingStart", "preReadingEnd", "preReadingPages"));
 
 /* ---------- アプリに追加（手順ガイド） ---------- */
 function isStandalone() {
@@ -725,7 +813,7 @@ function renderTagManage() {
       save();
       renderTagManage();
       renderStats();
-      renderPreTagChips();
+      renderPreTagSelect();
       toast("タグを削除しました（過去の記録は「タグなし」として残ります）");
     });
   });
@@ -739,13 +827,23 @@ document.getElementById("tagForm").addEventListener("submit", (e) => {
   document.getElementById("newTagName").value = "";
   renderTagManage();
   renderStats();
-  renderPreTagChips();
+  renderPreTagSelect();
 });
 
 /* ---------- 設定: データ ---------- */
 document.getElementById("soundToggle").addEventListener("change", (e) => {
   state.settings.sound = e.target.checked;
   save();
+});
+document.getElementById("autoAdvanceToggle").addEventListener("change", (e) => {
+  state.settings.autoAdvance = e.target.checked;
+  save();
+});
+document.getElementById("wakeLockToggle").addEventListener("change", (e) => {
+  state.settings.wakeLock = e.target.checked;
+  save();
+  wakeLockFailed = false;
+  updateWakeLock();
 });
 document.getElementById("exportBtn").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
@@ -840,6 +938,8 @@ function initSettingsInputs() {
   document.getElementById("focusMin").value = state.settings.focusMin;
   document.getElementById("breakMin").value = state.settings.breakMin;
   document.getElementById("soundToggle").checked = !!state.settings.sound;
+  document.getElementById("autoAdvanceToggle").checked = !!state.settings.autoAdvance;
+  document.getElementById("wakeLockToggle").checked = !!state.settings.wakeLock;
 }
 
 /* ---------- タブ切り替え（下部固定ナビ） ---------- */
@@ -861,7 +961,8 @@ function renderAll() {
   renderTagManage();
   renderStats();
   renderProgress();
-  renderPreTagChips();
+  renderPreTagSelect();
+  fillDatalists();
   renderTimer();
 }
 initSettingsInputs();
