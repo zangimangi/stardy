@@ -2,7 +2,7 @@
 
 /* Stardy 統合版（v69）
    - ポモドーロタイマー＋記録。EARTH→NEPTUNE の航路を進む（倍率なし）。到達判定は累計集中時間ベース、表示距離は実距離 km のみ（区間進捗は時間割合を実距離区間に線形割当）
-   - タグは基本タグ（勉強/読書/作業/運動・固定）と自作タグの2層制。タイマー画面ではプルダウンでタグ選択のみ行い、追加入力は「終了して記録」のポップアップでのみ行う。読書は前回終了ページ→開始ページ、勉強は前回終了点→開始点の引き継ぎあり
+   - タグは基本タグ（勉強/読書/作業/運動・固定）と自作タグの2層制。タイマー画面ではプルダウンでタグ選択のみ行い、追加入力は「終了して記録」のポップアップでのみ行う（読書・勉強はスタート時に開始地点だけ入力でき、記録ポップアップの開始欄に引き継がれる）。引き継ぎは最新の記録の終了値→開始値で、タイトル／学習内容も最新の記録のものが初期値に入る
    - セッション終了後の自動切替は設定でON/OFFできる（既定ON）
    - 航路の全体図は進捗タブに置く。タイマー画面は現在地＋次の天体＋進捗バーのみ
    - 削除済み: スキルツリー/ブースト/SP、デイリー、背景テーマ、レベル/XP/ストリーク */
@@ -251,25 +251,30 @@ function pastValues(type, key) {
   }
   return seen;
 }
-function lastEndPageForTitle(title) {
-  const t = String(title || "").trim();
-  if (!t) return null;
+/* 引き継ぎ用: 条件に合う最新の記録の補助入力を返す（タイトル・学習内容の一致は問わない） */
+function latestDetailWhere(pred) {
   const sorted = [...state.records].sort((a, b) => String(a.endedAt || "").localeCompare(String(b.endedAt || "")));
   for (let i = sorted.length - 1; i >= 0; i--) {
     const d = sorted[i].detail;
-    if (d && d.type === "reading" && d.title === t && d.endPage != null) return d.endPage;
+    if (d && pred(d)) return d;
   }
   return null;
 }
-function lastStudyToForContent(content) {
-  const c = String(content || "").trim();
-  if (!c) return null;
-  const sorted = [...state.records].sort((a, b) => String(a.endedAt || "").localeCompare(String(b.endedAt || "")));
-  for (let i = sorted.length - 1; i >= 0; i--) {
-    const d = sorted[i].detail;
-    if (d && d.type === "study" && d.content === c && d.to) return d.to;
-  }
-  return null;
+function lastReadingEndPage() {
+  const d = latestDetailWhere((d) => d.type === "reading" && d.endPage != null);
+  return d ? d.endPage : null;
+}
+function latestReadingTitle() {
+  const d = latestDetailWhere((d) => d.type === "reading" && !!d.title);
+  return d ? d.title : null;
+}
+function lastStudyTo() {
+  const d = latestDetailWhere((d) => d.type === "study" && !!d.to);
+  return d ? d.to : null;
+}
+function latestStudyContent() {
+  const d = latestDetailWhere((d) => d.type === "study" && !!d.content);
+  return d ? d.content : null;
 }
 
 /* ---------- タイマー ---------- */
@@ -293,7 +298,9 @@ function currentSessionFocusSec() {
   if (timer.started && timer.phase === "focus") total += timer.phaseTotalSec - currentRemaining();
   return Math.max(0, Math.floor(total));
 }
+let sessionStart = null; // スタート時ポップアップで確定した開始地点 {tagId, kind, value}
 function resetTimer() {
+  sessionStart = null;
   timer.phase = "focus";
   timer.running = false;
   timer.started = false;
@@ -393,20 +400,61 @@ function renderTimer() {
   document.getElementById("finishBtn").disabled = !timer.started;
   document.title = timer.started ? `${mm}:${ss} ${timer.phase === "focus" ? "集中" : "休憩"} | Stardy` : "Stardy | 集中管理アプリ";
 }
+function startTimer() {
+  timer.started = true;
+  timer.running = true;
+  timer.endsAt = Date.now() + timer.remainingSec * 1000;
+  wakeLockFailed = false;
+  renderTimer();
+  updateWakeLock();
+}
+function kindOfTag(id) {
+  if (id == null) return "plain";
+  return tagById(id).builtin || "plain";
+}
 document.getElementById("startPauseBtn").addEventListener("click", () => {
   if (timer.running) {
     timer.remainingSec = currentRemaining();
     timer.running = false;
     timer.endsAt = null;
-  } else {
-    timer.started = true;
-    timer.running = true;
-    timer.endsAt = Date.now() + timer.remainingSec * 1000;
-    wakeLockFailed = false;
+    renderTimer();
+    updateWakeLock();
+    return;
   }
-  renderTimer();
-  updateWakeLock();
+  /* 新規開始のときだけ、読書・勉強は開始地点の入力ポップアップを出す（再開時は出さない） */
+  if (!timer.started) {
+    const kind = kindOfTag(effectiveTagId(state.selectedTagId));
+    if (kind === "reading" || kind === "study") { openStartModal(kind); return; }
+  }
+  startTimer();
 });
+
+/* ---------- スタート時の開始地点入力（読書・勉強のみ） ---------- */
+let startModalKind = null;
+function openStartModal(kind) {
+  startModalKind = kind;
+  document.getElementById("startFieldReading").classList.toggle("hidden", kind !== "reading");
+  document.getElementById("startFieldStudy").classList.toggle("hidden", kind !== "study");
+  if (kind === "reading") {
+    const last = lastReadingEndPage();
+    document.getElementById("startReadingPage").value = last != null ? String(last) : "";
+  } else {
+    const last = lastStudyTo();
+    document.getElementById("startStudyPoint").value = last != null ? last : "";
+  }
+  document.getElementById("startModal").classList.remove("hidden");
+}
+function closeStartModal() { document.getElementById("startModal").classList.add("hidden"); }
+document.getElementById("startModalOkBtn").addEventListener("click", () => {
+  const value = startModalKind === "reading"
+    ? document.getElementById("startReadingPage").value
+    : document.getElementById("startStudyPoint").value;
+  sessionStart = { tagId: effectiveTagId(state.selectedTagId), kind: startModalKind, value };
+  closeStartModal();
+  startTimer();
+});
+document.getElementById("startModalCancelBtn").addEventListener("click", closeStartModal);
+document.getElementById("startModalCloseBtn").addEventListener("click", closeStartModal);
 document.getElementById("resetBtn").addEventListener("click", resetTimer);
 function bindMinuteInput(id, key) {
   document.getElementById(id).addEventListener("change", (e) => {
@@ -440,7 +488,18 @@ function openTagModal() {
   fillDatalists();
   clearDetailForms();
   syncDetailForm();
+  applySessionStart();
   document.getElementById("tagModal").classList.remove("hidden");
+}
+/* スタート時ポップアップで確定した開始地点を、記録ポップアップの開始欄へそのまま入れる（同じタグのときだけ） */
+function applySessionStart() {
+  if (!sessionStart || sessionStart.tagId !== pendingTagId) return;
+  if (sessionStart.kind === "reading" && selectedKind() === "reading") {
+    document.getElementById("readingStart").value = sessionStart.value;
+    updateReadingPages();
+  } else if (sessionStart.kind === "study" && selectedKind() === "study") {
+    document.getElementById("studyFrom").value = sessionStart.value;
+  }
 }
 function closeTagModal() { document.getElementById("tagModal").classList.add("hidden"); }
 function fillDatalists() {
@@ -485,6 +544,7 @@ function syncDetailForm() {
   document.getElementById("detailWork").classList.toggle("hidden", kind !== "work");
   document.getElementById("detailExercise").classList.toggle("hidden", kind !== "exercise");
   document.getElementById("detailPlain").classList.toggle("hidden", kind !== "plain");
+  prefillLatestDetail(kind);
 }
 function updateReadingPages(startId = "readingStart", endId = "readingEnd", noteId = "readingPages") {
   const s = document.getElementById(startId).value;
@@ -492,28 +552,40 @@ function updateReadingPages(startId = "readingStart", endId = "readingEnd", note
   const el = document.getElementById(noteId);
   el.textContent = s !== "" && e !== "" && Number(e) >= Number(s) ? `読んだページ数: ${Number(e) - Number(s) + 1}ページ` : "";
 }
-/* 続き補助: 同じ本の前回記録があれば開始ページに前回の終了ページをそのまま入れる（開始ページが空のときだけ） */
-function applyReadingContinuation(titleId, startId, endId, noteId) {
-  const startEl = document.getElementById(startId);
+/* 続き補助: 最新の読書記録の終了ページを開始ページにそのまま入れる（タイトルの一致は問わず、開始ページが空のときだけ） */
+function applyReadingContinuation() {
+  const startEl = document.getElementById("readingStart");
   if (startEl.value !== "") return;
-  const last = lastEndPageForTitle(document.getElementById(titleId).value);
+  const last = lastReadingEndPage();
   if (last != null) {
     startEl.value = String(last);
-    updateReadingPages(startId, endId, noteId);
+    updateReadingPages();
+  }
+}
+/* 続き補助（勉強）: 最新の勉強記録の終了点を開始点にそのまま入れる（学習内容の一致は問わず、開始点が空のときだけ） */
+function applyStudyContinuation() {
+  const fromEl = document.getElementById("studyFrom");
+  if (fromEl.value !== "") return;
+  const last = lastStudyTo();
+  if (last != null) fromEl.value = last;
+}
+/* ポップアップを開いた時・タグを切り替えた時、タイトル／学習内容と開始値に最新の記録の値を初期値として入れる（入力済みの欄は上書きしない） */
+function prefillLatestDetail(kind) {
+  if (kind === "reading") {
+    const titleEl = document.getElementById("readingTitle");
+    if (titleEl.value === "") { const t = latestReadingTitle(); if (t) titleEl.value = t; }
+    applyReadingContinuation();
+  } else if (kind === "study") {
+    const contentEl = document.getElementById("studyContent");
+    if (contentEl.value === "") { const c = latestStudyContent(); if (c) contentEl.value = c; }
+    applyStudyContinuation();
   }
 }
 document.getElementById("readingStart").addEventListener("input", () => updateReadingPages());
 document.getElementById("readingEnd").addEventListener("input", () => updateReadingPages());
-/* 引き継ぎは change（フォーカスを外した時）だけだと候補選択や入力直後に発動しないため、input（入力・候補選択のたびに発火）でも発動させる。開始ページが空のときだけ入るので二重発火しても上書きしない */
-document.getElementById("readingTitle").addEventListener("input", () => applyReadingContinuation("readingTitle", "readingStart", "readingEnd", "readingPages"));
-document.getElementById("readingTitle").addEventListener("change", () => applyReadingContinuation("readingTitle", "readingStart", "readingEnd", "readingPages"));
-/* 続き補助（勉強）: 同じ学習内容の前回記録があれば開始点に前回の終了点をそのまま入れる（開始点が空のときだけ） */
-function applyStudyContinuation() {
-  const fromEl = document.getElementById("studyFrom");
-  if (fromEl.value !== "") return;
-  const last = lastStudyToForContent(document.getElementById("studyContent").value);
-  if (last != null) fromEl.value = last;
-}
+/* 引き継ぎは change（フォーカスを外した時）だけだと候補選択や入力直後に発動しないため、input（入力・候補選択のたびに発火）でも発動させる。空のときだけ入るので二重発火しても上書きしない */
+document.getElementById("readingTitle").addEventListener("input", applyReadingContinuation);
+document.getElementById("readingTitle").addEventListener("change", applyReadingContinuation);
 document.getElementById("studyContent").addEventListener("input", applyStudyContinuation);
 document.getElementById("studyContent").addEventListener("change", applyStudyContinuation);
 function buildDetail() {

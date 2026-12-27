@@ -192,6 +192,30 @@
       </div>
     </div>
 
+    <!-- スタート時: 開始地点の入力（読書・勉強のみ） -->
+    <div id="startModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="startModalTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="startModalTitle">開始地点</h2>
+          <button type="button" id="startModalCloseBtn" class="modal-close" aria-label="閉じる">✕</button>
+        </div>
+        <div id="startFieldReading" class="detail-form hidden">
+          <label class="detail-field">開始ページ
+            <input id="startReadingPage" type="number" min="0" step="1" inputmode="numeric" placeholder="1">
+          </label>
+        </div>
+        <div id="startFieldStudy" class="detail-form hidden">
+          <label class="detail-field">開始点
+            <input id="startStudyPoint" type="text" maxlength="50" placeholder="第3章">
+          </label>
+        </div>
+        <div class="timer-actions">
+          <button type="button" id="startModalOkBtn" class="btn go">スタート</button>
+          <button type="button" id="startModalCancelBtn" class="btn ghost">キャンセル</button>
+        </div>
+      </div>
+    </div>
+
     <!-- 終了して記録: タグ選択＋補助入力 -->
     <div id="tagModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tagModalTitle">
       <div class="modal-card">
