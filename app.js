@@ -1,8 +1,9 @@
 "use strict";
 
-/* Stardy 統合版（v60）
+/* Stardy 統合版（v61）
    - ポモドーロタイマー＋記録。記録1分 = 1km の実距離で EARTH→NEPTUNE の航路を進む（倍率なし）
-   - タグは基本タグ（勉強/読書/作業・固定）と自作タグの2層制
+   - タグは基本タグ（勉強/読書/作業/運動・固定）と自作タグの2層制。開始前にタイマー画面で選択できる
+   - 航路の全体図は進捗タブに置く。タイマー画面は現在地＋次の天体＋進捗バーのみ
    - 削除済み: スキルツリー/ブースト/SP、デイリー、背景テーマ、レベル/XP/ストリーク */
 
 const STORAGE_KEY = "study-quest-v1";
@@ -12,6 +13,7 @@ const BUILTIN_TAGS = [
   { id: "builtin-study", name: "勉強", color: "#58a6ff", builtin: "study" },
   { id: "builtin-reading", name: "読書", color: "#e8a13a", builtin: "reading" },
   { id: "builtin-work", name: "作業", color: "#80c69a", builtin: "work" },
+  { id: "builtin-exercise", name: "運動", color: "#e0658a", builtin: "exercise" },
 ];
 const NO_TAG = { id: null, name: "タグなし", color: "#6b7680" };
 
@@ -168,24 +170,22 @@ function routeRowHtml(p, dist) {
     : reached ? "到達" : fmtKm(p.km);
   return `<div class="${cls}">${routeOrbHtml(p)}<span class="route-name">${p.name}</span><span class="route-desc">${esc(p.desc)}</span><span class="route-right">${right}</span></div>`;
 }
-function renderProgress() {
-  const dist = distanceKm();
+function progressSummaryHtml(dist) {
   const cur = currentPlace(dist);
   const next = nextPlace(dist);
-  const summary = document.getElementById("progressSummary");
   if (next) {
     const pct = Math.floor((dist / next.km) * 100);
-    summary.innerHTML =
-      `<div class="progress-line"><span>${cur.name} → ${next.name}</span><span>進行 ${pct}%（${fmtKm(dist)} / ${fmtKm(next.km)}）</span></div>` +
+    return `<div class="progress-line"><span>${cur.name} → ${next.name}</span><span>進行 ${pct}%（${fmtKm(dist)} / ${fmtKm(next.km)}）</span></div>` +
       `<div class="progress-bar"><span style="width:${Math.min(100, (dist / next.km) * 100)}%"></span></div>`;
-  } else {
-    summary.innerHTML = `<div class="progress-line"><span>${cur.name}</span><span>全天体に到達（${fmtKm(dist)}）</span></div><div class="progress-bar"><span style="width:100%"></span></div>`;
   }
+  return `<div class="progress-line"><span>${cur.name}</span><span>全天体に到達（${fmtKm(dist)}）</span></div><div class="progress-bar"><span style="width:100%"></span></div>`;
+}
+function renderProgress() {
+  const dist = distanceKm();
+  const html = progressSummaryHtml(dist);
+  document.getElementById("progressSummary").innerHTML = html;
+  document.getElementById("routeTabSummary").innerHTML = html;
   const all = [START_PLACE, ...DESTINATIONS];
-  const curIdx = all.findIndex((p) => p.id === cur.id);
-  const rows = [];
-  for (let i = curIdx; i < Math.min(all.length, curIdx + 4); i++) rows.push(routeRowHtml(all[i], dist));
-  document.getElementById("progressRoute").innerHTML = rows.join("");
   document.getElementById("routeFull").innerHTML = all.map((p) => routeRowHtml(p, dist)).join("");
 }
 
@@ -205,6 +205,10 @@ function detailText(r) {
     if (d.memo) parts.push(d.memo);
   } else if (d.type === "work") {
     if (d.record) parts.push(d.record);
+    if (d.memo) parts.push(d.memo);
+  } else if (d.type === "exercise") {
+    if (d.kind) parts.push(d.kind);
+    if (d.content) parts.push(d.content);
     if (d.memo) parts.push(d.memo);
   } else if (d.memo) {
     parts.push(d.memo);
@@ -322,7 +326,7 @@ function renderTimer() {
   ring.classList.toggle("break", timer.phase === "break");
   document.getElementById("startPauseBtn").textContent = timer.running ? "一時停止" : timer.started ? "再開" : "スタート";
   document.getElementById("finishBtn").disabled = !timer.started;
-  document.title = timer.started ? `${mm}:${ss} ${timer.phase === "focus" ? "集中" : "休憩"} | Stardy` : "Stardy | 勉強管理アプリ";
+  document.title = timer.started ? `${mm}:${ss} ${timer.phase === "focus" ? "集中" : "休憩"} | Stardy` : "Stardy | 集中管理アプリ";
 }
 document.getElementById("startPauseBtn").addEventListener("click", () => {
   if (timer.running) {
@@ -375,9 +379,10 @@ function closeTagModal() { document.getElementById("tagModal").classList.add("hi
 function fillDatalists() {
   document.getElementById("studyContentList").innerHTML = pastValues("study", "content").map((v) => `<option value="${esc(v)}">`).join("");
   document.getElementById("readingTitleList").innerHTML = pastValues("reading", "title").map((v) => `<option value="${esc(v)}">`).join("");
+  document.getElementById("exerciseKindList").innerHTML = pastValues("exercise", "kind").map((v) => `<option value="${esc(v)}">`).join("");
 }
 function clearDetailForms() {
-  for (const id of ["studyContent", "studyFrom", "studyTo", "studyMemo", "readingTitle", "readingMemo", "workRecord", "workMemo", "plainMemo"]) {
+  for (const id of ["studyContent", "studyFrom", "studyTo", "studyMemo", "readingTitle", "readingMemo", "workRecord", "workMemo", "exerciseKind", "exerciseContent", "exerciseMemo", "plainMemo"]) {
     document.getElementById(id).value = "";
   }
   document.getElementById("readingStart").value = "";
@@ -408,6 +413,7 @@ function syncDetailForm() {
   document.getElementById("detailStudy").classList.toggle("hidden", kind !== "study");
   document.getElementById("detailReading").classList.toggle("hidden", kind !== "reading");
   document.getElementById("detailWork").classList.toggle("hidden", kind !== "work");
+  document.getElementById("detailExercise").classList.toggle("hidden", kind !== "exercise");
   document.getElementById("detailPlain").classList.toggle("hidden", kind !== "plain");
 }
 function updateReadingPages() {
@@ -449,6 +455,10 @@ function buildDetail() {
     const d = { type: "work", record: val("workRecord"), memo: val("workMemo") };
     return d.record || d.memo ? d : null;
   }
+  if (kind === "exercise") {
+    const d = { type: "exercise", kind: val("exerciseKind"), content: val("exerciseContent"), memo: val("exerciseMemo") };
+    return d.kind || d.content || d.memo ? d : null;
+  }
   const memo = val("plainMemo");
   return memo ? { type: "plain", memo } : null;
 }
@@ -470,6 +480,7 @@ document.getElementById("tagModalRecordBtn").addEventListener("click", () => {
   resetTimer();
   renderProgress();
   renderStats();
+  renderPreTagChips();
   toast("記録しました");
 });
 document.getElementById("tagModalCancelBtn").addEventListener("click", closeTagModal);
@@ -486,15 +497,56 @@ document.getElementById("tagModalForm").addEventListener("submit", (e) => {
   renderTagChips();
   syncDetailForm();
   renderTagManage();
+  renderPreTagChips();
 });
 
-/* ---------- 全体航路 ---------- */
-document.getElementById("routeFullOpenBtn").addEventListener("click", () => {
-  renderProgress();
-  document.getElementById("routeModal").classList.remove("hidden");
+/* ---------- 開始前のタグ選択（タイマー画面） ---------- */
+function renderPreTagChips() {
+  const wrap = document.getElementById("preTagChips");
+  const selected = effectiveTagId(state.selectedTagId);
+  const chips = [...allTags(), NO_TAG];
+  wrap.innerHTML = chips.map((t) => {
+    const sel = selected === t.id;
+    return `<button type="button" class="tag-chip ${sel ? "selected" : ""}" data-pre-tag-id="${t.id ?? ""}" role="radio" aria-checked="${sel}"><span class="tag-dot" style="background:${t.color}"></span>${esc(t.name)}</button>`;
+  }).join("");
+  wrap.querySelectorAll("[data-pre-tag-id]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.selectedTagId = btn.dataset.preTagId === "" ? null : btn.dataset.preTagId;
+      save();
+      renderPreTagChips();
+    });
+  });
+}
+
+/* ---------- アプリに追加（手順ガイド） ---------- */
+function isStandalone() {
+  return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+}
+function initInstallUi() {
+  if (isStandalone()) {
+    document.getElementById("installBtn").classList.add("hidden");
+    document.getElementById("installDoneNote").classList.remove("hidden");
+  }
+}
+document.getElementById("installBtn").addEventListener("click", () => {
+  document.getElementById("installModal").classList.remove("hidden");
 });
-document.getElementById("routeCloseBtn").addEventListener("click", () => {
-  document.getElementById("routeModal").classList.add("hidden");
+document.getElementById("installCloseBtn").addEventListener("click", () => {
+  document.getElementById("installModal").classList.add("hidden");
+});
+document.getElementById("installOkBtn").addEventListener("click", () => {
+  document.getElementById("installModal").classList.add("hidden");
+});
+
+/* ---------- 更新（バージョン確認＋再読み込み） ---------- */
+document.getElementById("refreshBtn").addEventListener("click", async () => {
+  try {
+    if ("serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) await reg.update();
+    }
+  } catch { /* 更新確認に失敗しても再読み込みは行う */ }
+  location.reload();
 });
 
 /* ---------- 統計 ---------- */
@@ -516,7 +568,7 @@ function renderStats() {
   const avg = days ? totalSec / days : 0;
   document.getElementById("monthSummary").innerHTML = [
     ["月合計", formatDuration(totalSec)],
-    ["勉強した日", `${days}日`],
+    ["集中した日", `${days}日`],
     ["平均", formatDuration(avg)],
     ["セッション数", `${recs.length}回`],
   ].map(([k, v]) => `<div class="summary-item"><span class="summary-value">${v}</span><span class="summary-label">${k}</span></div>`).join("");
@@ -673,6 +725,7 @@ function renderTagManage() {
       save();
       renderTagManage();
       renderStats();
+      renderPreTagChips();
       toast("タグを削除しました（過去の記録は「タグなし」として残ります）");
     });
   });
@@ -686,6 +739,7 @@ document.getElementById("tagForm").addEventListener("submit", (e) => {
   document.getElementById("newTagName").value = "";
   renderTagManage();
   renderStats();
+  renderPreTagChips();
 });
 
 /* ---------- 設定: データ ---------- */
@@ -789,14 +843,16 @@ function initSettingsInputs() {
 }
 
 /* ---------- タブ切り替え（下部固定ナビ） ---------- */
-document.querySelectorAll(".tabs button").forEach((btn) => {
+document.querySelectorAll(".tabs button[data-tab]").forEach((btn) => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".tabs button[data-tab]").forEach((b) => b.classList.toggle("active", b === btn));
     document.querySelectorAll("[data-panel]").forEach((panel) => {
       panel.classList.toggle("hidden", panel.dataset.panel !== btn.dataset.tab);
     });
     if (btn.dataset.tab === "stats") renderStats();
-    window.scrollTo(0, 0);
+    if (btn.dataset.tab === "route") renderProgress();
+    const active = document.querySelector(`[data-panel="${btn.dataset.tab}"]`);
+    if (active) active.scrollTop = 0;
   });
 });
 
@@ -805,9 +861,11 @@ function renderAll() {
   renderTagManage();
   renderStats();
   renderProgress();
+  renderPreTagChips();
   renderTimer();
 }
 initSettingsInputs();
+initInstallUi();
 resetTimer();
 renderAll();
 setInterval(tick, 200);
