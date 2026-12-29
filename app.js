@@ -1,6 +1,6 @@
 "use strict";
 
-/* Stardy 統合版（v73）
+/* Stardy 統合版（v74）
    - ポモドーロタイマー＋記録。EARTH→NEPTUNE の航路を進む（倍率なし）。到達判定は累計集中時間ベース、表示距離は実距離 km のみ（区間進捗は時間割合を実距離区間に線形割当）
    - タグは基本タグ（勉強/読書/作業/運動・固定）と自作タグの2層制。タイマー画面ではプルダウンでタグ選択のみ行い、追加入力は「終了して記録」のポップアップでのみ行う（読書・勉強はスタート時にタイトルと開始地点だけ入力でき、記録ポップアップに引き継がれる）。引き継ぎはタイトル／学習内容は前回の記録のもの、開始値は前回の終了値、終了値は空で統一する
    - セッション終了後の自動切替は設定でON/OFFできる（既定ON）
@@ -322,7 +322,6 @@ function currentSessionFocusSec() {
 }
 let sessionStart = null; // スタート時ポップアップで確定した入力 {tagId, kind, value: 開始値, title: タイトル／学習内容}
 function resetTimer() {
-  stopAlarm();
   sessionStart = null;
   timer.phase = "focus";
   timer.running = false;
@@ -344,14 +343,11 @@ function ensureAudio() {
     if (audioCtx.state === "suspended") audioCtx.resume();
   } catch { /* 音が出ない環境では無視 */ }
 }
-function playBeepPattern() {
+function playBeepPattern(groups) {
   if (!state.settings.sound || !audioCtx) return;
   try {
     if (audioCtx.state === "suspended") audioCtx.resume();
     const t = audioCtx.currentTime;
-    /* 指定パターン「ピッピ ピピピ ピピピ」：短い単音を 2回→間→3回→間→3回。
-       従来（2音×1回・約0.5秒・音量0.12）より長く大きくする */
-    const groups = [2, 3, 3];
     let offset = 0;
     groups.forEach((count, gi) => {
       for (let i = 0; i < count; i++) {
@@ -371,30 +367,22 @@ function playBeepPattern() {
     });
   } catch { /* 音が出ない環境では無視 */ }
 }
-let alarmTimer = null;
-function stopAlarm() {
-  if (alarmTimer) { clearInterval(alarmTimer); alarmTimer = null; }
-}
 function vibrateAlarm() {
   try { navigator.vibrate && navigator.vibrate([180, 80, 180, 80, 300]); } catch { /* 非対応では無視 */ }
 }
+/* 終了音：「ピピピ ピピピ ピピピ」を1回だけ */
 function beep() {
   if (!state.settings.sound) return;
   ensureAudio();
-  playBeepPattern();
+  playBeepPattern([3, 3, 3]);
   vibrateAlarm();
-  /* 1回で気づけないことが多いため、画面に触れるまで最大5回（約3秒間隔）繰り返す。
-     自動切替ONで次フェーズが始まっていても繰り返す */
-  stopAlarm();
-  let repeats = 0;
-  alarmTimer = setInterval(() => {
-    repeats += 1;
-    if (repeats >= 5) { stopAlarm(); return; }
-    playBeepPattern();
-    vibrateAlarm();
-  }, 3000);
 }
-document.addEventListener("pointerdown", stopAlarm);
+/* 開始音：「ピッピ ピッピ ピッピ」を1回だけ */
+function startBeep() {
+  if (!state.settings.sound) return;
+  ensureAudio();
+  playBeepPattern([2, 2, 2]);
+}
 /* ---------- 画面スリープ防止（Screen Wake Lock） ---------- */
 let wakeLockSentinel = null;
 let wakeLockFailed = false; // 取得に失敗したら、開始し直し／再表示までは再試行しない
@@ -466,7 +454,7 @@ function renderTimer() {
 }
 function startTimer() {
   ensureAudio();
-  stopAlarm();
+  startBeep();
   timer.started = true;
   timer.running = true;
   timer.endsAt = Date.now() + timer.remainingSec * 1000;
